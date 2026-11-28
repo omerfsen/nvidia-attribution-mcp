@@ -330,7 +330,7 @@ func syslogTextCase(t *testing.T, c portedCase) {
 		node = *c.Node
 	}
 
-	got, _ := Syslog(c.Text, end, zone, node)
+	got, _, _ := Syslog(c.Text, end, zone, node, MaxEntries)
 	compareEntries(t, c.Entries, got)
 }
 

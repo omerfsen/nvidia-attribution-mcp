@@ -330,9 +330,9 @@ Service when one is set, logs one line on stderr and exits.
   listed differences. Entry cap 1,000,000 (last kept), encoded cap 48 MiB (`too_large_encoded`).
 - `lab/goldens/`: `setup.sh` (uv-managed CPython 3.12.16 in `lab/.venv`, `--require-hashes`), `requirements.txt`
   (exported from upstream's `blueprint/uv.lock`), and `gen.py`, which writes `testdata/goldens/` with the pinned
-  Blueprint's own functions: 118 corpus rows, 118 create bodies, all 326 corpus observations, and 22 cases from
-  upstream's own tests (12 from `test_syslog_entries.py`, 8 from `local_file/test_connector.py`) plus 2 decoding
-  cases of ours. It refuses to run unless the tree's blobs match `internal/upstream/upstream.lock`.
+  Blueprint's own functions: 118 corpus rows, 118 create bodies, all 326 corpus observations, and 22 ported
+  cases: 20 from upstream's own tests (12 from `test_syslog_entries.py`, 8 from `local_file/test_connector.py`)
+  and 2 decoding cases of ours. (Corrected in review: this said 22 from upstream plus 2.) It refuses to run unless the tree's blobs match `internal/upstream/upstream.lock`.
 - `tests/lab` (`make lab-core`, build tag `lab`): the core packages against the running lab Service.
 
 ### Facts found, failures and dead ends
@@ -340,7 +340,7 @@ Service when one is set, logs one line on stderr and exits.
 - **`os.Root` follows a final symlink even with `O_NOFOLLOW`** (Go 1.27.4, probed in a scratch program: a
   symlinked file and a symlinked directory both opened). So `O_NOFOLLOW` alone proves nothing here; the control
   is the Lstat first and the fstat after open, which must show the same device and inode
-  (`TestSwapAfterLstatIsRefused` swaps a file for a symlink to a same-sized file and is refused). The top
+  (`TestSwapAfterLstatIsRefused`; as first written it did not prove this, see the review fixes below). The top
   `applog/` and `syslog/` directories are Lstat-ed too, since `os.Root` would follow them inside the root.
   `O_NONBLOCK` does pass through: a FIFO opens at once and is refused by fstat (`TestFIFODoesNotHang`).
 - **net/http replays a GET on a reused connection that broke.** The first failure-injection run showed two
@@ -409,3 +409,119 @@ Service when one is set, logs one line on stderr and exits.
   check and reports version 2.0.0; `SERVICE_UID=10001` gives `wrong_owner` and sends nothing;
   `http://localhost:18000` is refused at start.
 - Not run: the race detector (the build machine's 47-bit address space cannot run it).
+
+## Step 1, review fixes (2026-11-28)
+
+The advisor's gate on Core found two blocking problems and a list of smaller ones. Each was checked against the
+code before it was fixed; all the blocking ones and most of the others were real.
+
+### The swap test failed on ext4 and could not fail for a symlink (blocking, confirmed)
+
+- Reproduced with `TMPDIR` on ext4 (`/var/tmp`): line 484 failed, `files_changed` expected, a read came back.
+  The test deleted `a.log` and wrote a new one; ext4 hands the freed inode number straight back, so device,
+  inode and size all matched. It passed on tmpfs (`/tmp` here) and XFS, which is why the first run missed it.
+- The symlink case pointed at a file of another size, so the size check refused it and the device and inode
+  comparison was never exercised.
+- Rewritten: the symlink points at a file in another job directory with the same size and the same bytes, so
+  only the inode comparison can refuse it; the original is renamed away, never deleted, before the
+  regular-file swap, so its inode number cannot be reused; and a read of the original put back proves the
+  refusals are not a read that always fails. Files are hashed first (see below).
+- New `TestGrownFileIsRefused`: a file appended to after the hash keeps the bytes of its old window, so only the
+  size comparison in `readWindow` notices it.
+- Checked by mutation, on ext4 and tmpfs: with the inode comparison removed, both swap cases fail (lines 488
+  and 503); with the size comparison removed, `TestGrownFileIsRefused` fails.
+
+### The entry cap did not bound memory (blocking, confirmed)
+
+- Measured the old code with the new `TestHostileWindowsStayBounded` (every byte allocated by `Observation`
+  on one 8 MiB window, the default `MAX_FILE_MIB`): applog of newlines 636.4 MiB, applog of `a\n` lines
+  402.9 MiB, syslog of newlines 796.6 MiB, syslog of `a\n` lines 394.5 MiB, syslog of `\r` 796.6 MiB. The
+  advisor's figures, to the decimal.
+- Fixed by applying the cap while splitting and by never building the lists:
+  - applog walks back from the end with `LastIndexByte` to the start of the last 1,000,000 pieces;
+  - syslog walks the text twice keeping only counts: once to count dated and undated lines, then to skip the
+    dated lines over the cap and emit the rest. `undated` still counts the whole window, as before;
+  - each entry is encoded on its own (one reused `json.Encoder`, one reused entry) and appended, already
+    escaped, into the one output buffer, so there is no entry list, no encoded list and no string copy of it.
+    The escaper (`appendJSONStringBody`) is checked against `encoding/json` on 20,000 random strings, and the
+    whole observation against the plain list-then-encode construction on 3,000 random windows in both sources,
+    with and without a node, at five cap values: byte-identical, `Prepared` identical. The goldens and the
+    parity tests pass unchanged, and `make goldens` regenerates them byte for byte.
+  - Token splitting for timestamps no longer allocates (`leadingFields` returns the first three fields).
+- After: 24.3, 25.2, 16.0, 16.0 and 16.0 MiB (3.03, 3.15 and 2.01 times the window). The test fails above 4
+  times the window; the old code fails it by 50 to 100 times.
+- Dead end: the first escaper wrote `\ufffd` for invalid UTF-8; Go 1.27's `encoding/json` writes a raw
+  U+FFFD, and the comparison test caught it. The text is decoded first, so this cannot happen in a real
+  observation; the escaper follows the library anyway.
+- Dead end: tool input turned `\uXXXX` escapes typed into new files into the characters themselves. Every new
+  file was grepped for non-ASCII and control bytes and fixed.
+- Not changed: `DecodeReplace` still copies the window (and an all-invalid window becomes three times its size
+  in U+FFFD). At the 64 MiB maximum `MAX_FILE_MIB` an encoded observation can still reach its 48 MiB cap; those
+  are the design's own limits.
+
+### Smaller ones
+
+- **Failed observations reported as delivered went unnoticed (confirmed).** `TestStopReasons` now checks the
+  first observation is `failed` with its kind (`session_lost`, `storage_full`, `not_responding`,
+  `observation_failed` for 400, 422 and 500) and the later ones `delivered`; `TestSessionIsDeletedOnEveryPath`
+  checks the state and kind of the failing observation for all nine failures (409 is `duplicate`; 302 is
+  `redirect_refused`; garbage `bad_response`; a hang `not_responding`; a hang-up `unreachable`) and that the
+  others were delivered. Mutation: reporting a 400/422/5xx as delivered now fails both.
+- **`ObservationResult.Dropped` was nil on two early returns (confirmed).** It is now set when the result is
+  made, so it is never nil; the every-path test checks it.
+- **`TestSIGTERMDeletesTheSessionOnce` passed without the grace (confirmed).** It now checks that the in-flight
+  observation was delivered; with requests following the call context it fails.
+- **The log root listing followed a swapped directory (confirmed by reading; now tested).** Each directory is
+  opened from the one above it as its own `os.Root` (`openDir`: Lstat, `OpenRoot`, then `Stat(".")` must show
+  the Lstat's device and inode), and the listing and child Lstats go through it. `Open` opens the root first and
+  checks the opened directory instead of `os.Stat` on the path. Probed first in a scratch program: a sub-root's
+  `Stat(".")` and reads still see the opened directory after it is renamed and replaced by a symlink, and
+  `OpenRoot` does follow a final symlink (so the comparison is needed). Tests: a job directory and `applog/`
+  swapped for symlinks after opening are not followed; a directory swapped between its Lstat and its open is
+  refused (a test seam runs the swap right after the Lstat). Both fail under mutation.
+- **`ReadWindow` read files that were never hashed (confirmed).** It now refuses them (`ErrNotHashed`, kind
+  `read_error`); `TestUnhashedFileIsRefused`. `TestFIFODoesNotHang` hashes before its swap.
+- **`gen.py` left bytecode in the verified tree (confirmed: 11 `__pycache__` directories).** `make goldens` now
+  runs `lab-fetch` first (re-extracts and re-hashes all 1,209 files), runs Python with `-B`, and fails if any
+  bytecode appears. Run: 11 lock files match, 22 ported cases, goldens unchanged, 0 `__pycache__`; the upstream
+  clone's HEAD and `.git` mtime unchanged.
+- **The Service URL took a port with a leading zero (confirmed).** Refused now, like every other number
+  (`http://127.0.0.1:01024`, `http://[::1]:018000` added to the refusal test).
+- **The `//nolint:unconvert` named a linter that never ran (confirmed).** Added `.golangci.yml`: the standard
+  linters plus `unconvert` and `nolintlint`. The directive is needed on linux (nolintlint does not flag it).
+  The sibling servers' full linter set was not adopted here; that is a larger change.
+- **Counts corrected** above (22 = 20 from upstream + 2 of ours).
+
+### Deviations, added
+
+- **An offset with minute 60** (`+01:60`) is undated here; Python's `fromisoformat` reads it as `+02:00`
+  (checked in the lab venv). Same reason as the other strict RFC 3339 cases.
+
+### Left open
+
+- **Signing (needs the owner).** `b3a70fa` carries no signature (checked: no `gpgsig` header), while the three
+  commits before it and this fix commit do. Signing works from this session again (the agent lists no key,
+  but `git commit` signed). Re-signing `b3a70fa` rewrites the branch history, so it is left to the owner before
+  any push (`git rebase --exec 'git commit --amend --no-edit -S' main`). The subject of `b3a70fa` also has no
+  scope; rewording it belongs to the same pass.
+- **`attribution_service_status` reports `owner_check: failed` when nothing listens.** The design's values are
+  off, passed, failed and unsupported; none says "not checked". Needs a design decision; the tool is built in the
+  server stage.
+- **For the server stage:** cuts (`File.Cut`, `Prepared.EntriesCut`) and undated lines are counted but are not
+  `{resource, kind}` warnings yet; the tool layer must turn them into warnings and `partial`.
+- `TestASkippedFileIsNeverSilent` binds a Unix socket inside `t.TempDir()`, so a `TMPDIR` path longer than
+  about 30 characters makes the bind fail (108-byte `sun_path`). Not a problem for `/tmp`; noted.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`)
+
+- `make lint`: gofmt clean, `go vet` clean (also `-tags lab` and `GOOS=linux GOARCH=amd64`), golangci-lint
+  `0 issues` with the new config.
+- `make test`: all packages pass. With `TMPDIR` on ext4: `-count=2` on everything passes, and `pkg/logroot` and
+  `pkg/entries` pass five runs in a row. With `TMPDIR` on XFS: `pkg/logroot` and `pkg/entries` pass three runs
+  (the socket test skipped for its path length, above).
+- Mutations, one at a time in a scratch copy, each caught: the file inode comparison, the size comparison,
+  the directory inode comparison, the child Lstat through the root by path, the unhashed refusal, a failed
+  observation reported delivered, the grace removed, `Dropped` nil, one escape, the syslog cap skip, and the
+  applog cap.
+- `make lab-up`, `make lab-core`, `make lab-down`: workload-0001, 0004, 0010 and 0100 through the real Service
+  pass as before (same entries accepted, outcomes and roots); container removed.

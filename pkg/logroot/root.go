@@ -87,23 +87,16 @@ func Open(path string, opts Options) (*Root, error) {
 		return nil, errors.New("the file and job byte limits must be positive")
 	}
 
-	info, err := os.Stat(path)
+	// Open first, then check what was opened (fstat), so the checks and every later read
+	// are about the same directory even if the path is swapped in between.
+	opened, err := os.OpenRoot(path)
 	if err != nil {
 		return nil, fmt.Errorf("the log root cannot be read: %w", err)
 	}
 
-	if !info.IsDir() {
-		return nil, errors.New("the log root is not a directory")
-	}
-
-	if writableByOthers(info.Mode()) {
-		return nil, errors.New("the log root is group- or world-writable, so anyone could plant a contexts.json; " +
-			"remove the group and other write bits")
-	}
-
-	opened, err := os.OpenRoot(path)
-	if err != nil {
-		return nil, fmt.Errorf("the log root cannot be opened: %w", err)
+	if err := checkRootDir(opened); err != nil {
+		_ = opened.Close()
+		return nil, err
 	}
 
 	r := &Root{root: opened, path: path, opts: opts}
@@ -118,6 +111,24 @@ func Open(path string, opts Options) (*Root, error) {
 	r.WritableWarning = runtime.GOOS != "windows" && syscall.Access(path, 2 /* W_OK */) == nil
 
 	return r, nil
+}
+
+func checkRootDir(opened *os.Root) error {
+	info, err := opened.Stat(".")
+	if err != nil {
+		return fmt.Errorf("the log root cannot be read: %w", err)
+	}
+
+	if !info.IsDir() {
+		return errors.New("the log root is not a directory")
+	}
+
+	if writableByOthers(info.Mode()) {
+		return errors.New("the log root is group- or world-writable, so anyone could plant a contexts.json; " +
+			"remove the group and other write bits")
+	}
+
+	return nil
 }
 
 // Close releases the root.

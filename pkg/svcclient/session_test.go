@@ -58,18 +58,22 @@ func TestSessionIsDeletedOnEveryPath(t *testing.T) {
 	type failure struct {
 		handler http.HandlerFunc
 		name    string
+		// What a failing observation records: a 409 is a duplicate, so delivered; every other
+		// failure is failed, with its kind.
+		state ObservationState
+		kind  Kind
 	}
 
 	failures := []failure{
-		{status(http.StatusInternalServerError, `{"detail":"boom"}`), "500"},
-		{status(http.StatusNotFound, `{}`), "404"},
-		{status(http.StatusConflict, `{"model_type":"DuplicateAttributorError","att_id":"1"}`), "409"},
-		{status(http.StatusUnprocessableEntity, `{"body":"echo"}`), "422"},
-		{status(http.StatusInsufficientStorage, `{}`), "507"},
-		{status(http.StatusFound, ``), "302"},
-		{status(http.StatusOK, `not json`), "200 garbage"},
-		{hang, "timeout"},
-		{hangUp, "connection closed"},
+		{status(http.StatusInternalServerError, `{"detail":"boom"}`), "500", ObservationFailed, KindObservationFailed},
+		{status(http.StatusNotFound, `{}`), "404", ObservationFailed, KindSessionLost},
+		{status(http.StatusConflict, `{"model_type":"DuplicateAttributorError","att_id":"1"}`), "409", ObservationDuplicate, ""},
+		{status(http.StatusUnprocessableEntity, `{"body":"echo"}`), "422", ObservationFailed, KindObservationFailed},
+		{status(http.StatusInsufficientStorage, `{}`), "507", ObservationFailed, KindStorageFull},
+		{status(http.StatusFound, ``), "302", ObservationFailed, KindRedirect},
+		{status(http.StatusOK, `not json`), "200 garbage", ObservationFailed, KindBadResponse},
+		{hang, "timeout", ObservationFailed, KindNotResponding},
+		{hangUp, "connection closed", ObservationFailed, KindUnreachable},
 	}
 
 	type step struct {
@@ -113,6 +117,20 @@ func TestSessionIsDeletedOnEveryPath(t *testing.T) {
 				} else {
 					assert.Equal(t, 0, deletes, "no session, no DELETE: %s", routesOf(f.recorded()))
 					assert.Contains(t, []SessionState{SessionNotCreated, SessionUnknown}, out.Session)
+				}
+
+				if s.route == RouteObservation {
+					require.GreaterOrEqual(t, len(out.Observations), s.nth)
+					got := out.Observations[s.nth-1]
+					assert.Equal(t, fail.state, got.State, "observation %d", s.nth)
+					assert.Equal(t, fail.kind, got.Kind, "observation %d", s.nth)
+					assert.NotNil(t, got.Dropped)
+
+					for i, other := range out.Observations {
+						if i != s.nth-1 {
+							assert.Equal(t, ObservationDelivered, other.State, "observation %d", i+1)
+						}
+					}
 				}
 
 				// A failure before the verdict is an error; a failed observation or DELETE is not.
@@ -199,16 +217,17 @@ func TestStopReasons(t *testing.T) {
 		handler     http.HandlerFunc
 		name        string
 		wantKind    Kind
+		firstKind   Kind // the first observation's own kind; its state is always failed
 		wantSent    int
 		attributes  bool
 		wantSession SessionState
 	}{
-		{status(http.StatusNotFound, `{}`), "session lost", KindSessionLost, 1, false, SessionDeleted},
-		{status(http.StatusInsufficientStorage, `{}`), "storage full", KindStorageFull, 1, true, SessionDeleted},
-		{hang, "not responding", KindNotResponding, 1, true, SessionDeleted},
-		{status(http.StatusBadRequest, `{}`), "one refused", "", 3, true, SessionDeleted},
-		{status(http.StatusUnprocessableEntity, `{}`), "one invalid", "", 3, true, SessionDeleted},
-		{status(http.StatusInternalServerError, `{}`), "one 500", "", 3, true, SessionDeleted},
+		{status(http.StatusNotFound, `{}`), "session lost", KindSessionLost, KindSessionLost, 1, false, SessionDeleted},
+		{status(http.StatusInsufficientStorage, `{}`), "storage full", KindStorageFull, KindStorageFull, 1, true, SessionDeleted},
+		{hang, "not responding", KindNotResponding, KindNotResponding, 1, true, SessionDeleted},
+		{status(http.StatusBadRequest, `{}`), "one refused", "", KindObservationFailed, 3, true, SessionDeleted},
+		{status(http.StatusUnprocessableEntity, `{}`), "one invalid", "", KindObservationFailed, 3, true, SessionDeleted},
+		{status(http.StatusInternalServerError, `{}`), "one 500", "", KindObservationFailed, 3, true, SessionDeleted},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFake(t)
@@ -230,6 +249,16 @@ func TestStopReasons(t *testing.T) {
 			assert.Equal(t, tc.wantSent, len(out.Observations))
 			assert.Equal(t, tc.wantSession, out.Session)
 			assert.Equal(t, 1, f.count(RouteDelete))
+
+			// The failed one is reported as failed, never as delivered; the rest went.
+			require.NotEmpty(t, out.Observations)
+			assert.Equal(t, ObservationFailed, out.Observations[0].State)
+			assert.Equal(t, tc.firstKind, out.Observations[0].Kind)
+
+			for _, later := range out.Observations[1:] {
+				assert.Equal(t, ObservationDelivered, later.State)
+				assert.Empty(t, later.Kind)
+			}
 
 			if tc.attributes {
 				require.NoError(t, err)
@@ -459,6 +488,8 @@ func TestSIGTERMDeletesTheSessionOnce(t *testing.T) {
 	require.Equal(t, 1, f.count(RouteDelete))
 	assert.Greater(t, f.last(RouteDelete).at.UnixNano(), finished.Load())
 	assert.Equal(t, SessionDeleted, out.Session)
+	require.Len(t, out.Observations, 1)
+	assert.Equal(t, ObservationDelivered, out.Observations[0].State, "the in-flight POST finished within the grace")
 }
 
 func TestPanicStillDeletes(t *testing.T) {

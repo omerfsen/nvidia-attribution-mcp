@@ -117,7 +117,8 @@ func Names() []string {
 
 // The only accepted Service URLs: the exact loopback addresses, never the name localhost,
 // no path, no user, no query.
-var serviceURLPattern = regexp.MustCompile(`^http://(127\.0\.0\.1|\[::1\]):([0-9]{4,5})$`)
+// The port is a plain decimal like every other number here: no leading zero.
+var serviceURLPattern = regexp.MustCompile(`^http://(127\.0\.0\.1|\[::1\]):([1-9][0-9]{3,4})$`)
 
 var decimal = regexp.MustCompile(`^(0|[1-9][0-9]{0,9})$`)
 

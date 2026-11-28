@@ -18,6 +18,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
 	"path"
 	"regexp"
 	"sort"
@@ -172,9 +173,15 @@ func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 		)
 
 		// The top directory is checked too: os.Root would follow a symlinked applog/ inside
-		// the root, and this server follows no symlink at all.
-		if r.isDir(inv, "applog", "applog") {
-			files, present = r.listDir(inv, path.Join("applog", row.JobID), "applog/"+row.JobID, inv.ApplogSkipped)
+		// the root, and this server follows no symlink at all. Each level is opened from the
+		// one above it, so a later swap of either for a symlink is not followed.
+		if top, ok := r.openDir(inv, r.root, "applog", "applog", map[string]int{}); ok {
+			if job, ok := r.openDir(inv, top, row.JobID, "applog/"+row.JobID, inv.ApplogSkipped); ok {
+				files, present = r.listDir(inv, job, path.Join("applog", row.JobID), "applog/"+row.JobID, inv.ApplogSkipped)
+				_ = job.Close()
+			}
+
+			_ = top.Close()
 		}
 
 		inv.ApplogPresent = present
@@ -192,7 +199,13 @@ func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 
 	if sources.Syslog {
 		base := path.Join("syslog", row.JobID)
-		inv.SyslogPresent = r.isDir(inv, "syslog", "syslog") && r.isDir(inv, base, "syslog/"+row.JobID)
+
+		var job *os.Root
+
+		if top, ok := r.openDir(inv, r.root, "syslog", "syslog", map[string]int{}); ok {
+			job, inv.SyslogPresent = r.openDir(inv, top, row.JobID, "syslog/"+row.JobID, map[string]int{})
+			_ = top.Close()
+		}
 
 		if !inv.SyslogPresent {
 			inv.Missing["syslog_dir"]++
@@ -200,16 +213,21 @@ func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 
 		for n, node := range row.Nodes {
 			dir := NodeDir{Index: n, Name: node, Files: []File{}, Skipped: map[string]int{}}
+			resource := "syslog/" + row.JobID + "/" + node
 
 			if inv.SyslogPresent {
-				files, present := r.listDir(inv, path.Join(base, node), "syslog/"+row.JobID+"/"+node, dir.Skipped)
-				dir.Present = present
+				if nodeRoot, ok := r.openDir(inv, job, node, resource, dir.Skipped); ok {
+					var files []File
 
-				for i := range files {
-					files[i].Source, files[i].Node, files[i].NodeIndex, files[i].Index = wire.SourceSyslog, node, n, i
+					files, dir.Present = r.listDir(inv, nodeRoot, path.Join(base, node), resource, dir.Skipped)
+					_ = nodeRoot.Close()
+
+					for i := range files {
+						files[i].Source, files[i].Node, files[i].NodeIndex, files[i].Index = wire.SourceSyslog, node, n, i
+					}
+
+					dir.Files = files
 				}
-
-				dir.Files = files
 			}
 
 			if !dir.Present {
@@ -217,6 +235,10 @@ func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 			}
 
 			inv.Nodes = append(inv.Nodes, dir)
+		}
+
+		if job != nil {
+			_ = job.Close()
 		}
 	}
 
@@ -263,57 +285,86 @@ func (r *Root) applyCaps(inv *Inventory) {
 	}
 }
 
-// isDir reports whether rel is a real directory (not a symlink to one).
-func (r *Root) isDir(inv *Inventory, rel, resource string) bool {
-	info, err := r.root.Lstat(rel)
+// openDir opens name inside parent as a root of its own. The Lstat must show a real
+// directory, not a symlink to one, and the opened directory must be the one the Lstat saw
+// (same device and inode), since os.Root follows a final symlink. Every later lookup goes
+// through the returned root, that is through the opened directory, so a swap of it, or of a
+// directory above it, for a symlink after this point redirects nothing.
+func (r *Root) openDir(inv *Inventory, parent *os.Root, name, resource string, counts map[string]int) (*os.Root, bool) {
+	return r.openDirFrom(inv, parent, name, resource, counts)
+}
+
+// dirLookup is the part of *os.Root that openDirFrom uses; a test puts a swap between the
+// Lstat and the open.
+type dirLookup interface {
+	Lstat(name string) (fs.FileInfo, error)
+	OpenRoot(name string) (*os.Root, error)
+}
+
+func (r *Root) openDirFrom(inv *Inventory, parent dirLookup, name, resource string, counts map[string]int) (*os.Root, bool) {
+	info, err := parent.Lstat(name)
 
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return false
+		return nil, false
 	case err != nil:
 		inv.warn(resource, KindReadError)
-		return false
+		return nil, false
 	case info.Mode()&fs.ModeSymlink != 0:
 		inv.skip(map[string]int{}, resource, KindSymlink, 1)
-		return false
+		return nil, false
 	case !info.IsDir():
 		inv.skip(map[string]int{}, resource, KindNotRegular, 1)
-		return false
+		return nil, false
 	}
 
 	if writableByOthers(info.Mode()) {
 		inv.warn(resource, KindWritableDir)
 	}
 
-	return true
-}
-
-// listDir lists the regular files directly in rel, non-recursively, and stats the first 64 by
-// name bytes. present is false when the directory does not exist or cannot be used.
-func (r *Root) listDir(inv *Inventory, rel, resource string, counts map[string]int) (files []File, present bool) {
-	files = []File{}
-
-	if !r.isDir(inv, rel, resource) {
-		return files, false
+	dir, err := parent.OpenRoot(name)
+	if err != nil {
+		inv.skip(counts, resource, KindReadError, 1)
+		return nil, false
 	}
 
-	seen, err := r.root.Lstat(rel)
+	opened, err := dir.Stat(".")
+	if err != nil {
+		_ = dir.Close()
+
+		inv.skip(counts, resource, KindReadError, 1)
+
+		return nil, false
+	}
+
+	if want, got := stampOf(info), stampOf(opened); !opened.IsDir() || want.dev != got.dev || want.ino != got.ino {
+		_ = dir.Close()
+
+		inv.skip(counts, resource, KindNotRegular, 1)
+
+		return nil, false
+	}
+
+	return dir, true
+}
+
+// listDir lists the regular files directly in the opened directory dir (rel inside the root),
+// non-recursively, and stats the first 64 by name bytes. present is false when the directory
+// cannot be read.
+func (r *Root) listDir(inv *Inventory, dir *os.Root, rel, resource string, counts map[string]int) (files []File, present bool) {
+	files = []File{}
+
+	listing, err := dir.Open(".")
 	if err != nil {
 		inv.skip(counts, resource, KindReadError, 1)
 		return files, false
 	}
-
-	dir, kind := r.openChecked(rel, seen)
-	if kind != "" {
-		inv.skip(counts, resource, kind, 1)
-		return files, false
-	}
-	defer func() { _ = dir.Close() }()
+	defer func() { _ = listing.Close() }()
 
 	var names []string
 
 	for {
-		entries, err := dir.ReadDir(readDirBatch)
+		entries, err := listing.ReadDir(readDirBatch)
 		for _, entry := range entries {
 			if name, kind := classify(entry); kind != "" {
 				inv.skip(counts, resource+"/"+displayName(entry.Name()), kind, 1)
@@ -349,7 +400,7 @@ func (r *Root) listDir(inv *Inventory, rel, resource string, counts map[string]i
 		child := rel + "/" + name
 		display := displayName(name)
 
-		info, err := r.root.Lstat(child)
+		info, err := dir.Lstat(name)
 
 		switch {
 		case err != nil:

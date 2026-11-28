@@ -53,15 +53,49 @@ func TestDecodeReplaceMatchesPython(t *testing.T) {
 }
 
 func TestApplogKeepsEveryPiece(t *testing.T) {
-	got := Applog("a\r\nb\n\nc\n")
+	got, cut := Applog("a\r\nb\n\nc\n", MaxEntries)
 	assert.Equal(t, []wire.Entry{{Body: "a\r"}, {Body: "b"}, {Body: ""}, {Body: "c"}, {Body: ""}}, got)
-	assert.Equal(t, []wire.Entry{{Body: "x y"}}, Applog("x y"))
+	assert.False(t, cut)
+
+	got, _ = Applog("x y", MaxEntries)
+	assert.Equal(t, []wire.Entry{{Body: "x y"}}, got)
+}
+
+// The cap is applied while splitting, and keeps exactly the pieces strings.Split would
+// have kept last.
+func TestApplogTail(t *testing.T) {
+	for _, text := range []string{"", "\n", "\n\n\n", "a", "a\n", "a\nb", "a\nb\n", "\na\n\nb\n\n", "1\n2\n3\n4\n5"} {
+		pieces := strings.Split(text, "\n")
+
+		for limit := 1; limit <= len(pieces)+1; limit++ {
+			tail, cut := applogTail(text, limit)
+
+			want := pieces
+			if len(pieces) > limit {
+				want = pieces[len(pieces)-limit:]
+			}
+
+			var got []string
+
+			eachPiece(tail, func(line string) { got = append(got, line) })
+			assert.Equal(t, want, got, "%q limit %d", text, limit)
+			assert.Equal(t, len(pieces) > limit, cut, "%q limit %d", text, limit)
+		}
+	}
+}
+
+func lines(text string) []string {
+	out := []string{}
+	eachLine(text, func(line string) { out = append(out, line) })
+
+	return out
 }
 
 func TestSplitLines(t *testing.T) {
-	assert.Equal(t, []string{"a", "b", "c", "", "d"}, splitLines("a\nb\r\nc\r\rd"))
-	assert.Equal(t, []string{"a b\x1cc\x85d\ve\ff"}, splitLines("a b\x1cc\x85d\ve\ff\n"))
-	assert.Empty(t, splitLines(""))
+	assert.Equal(t, []string{"a", "b", "c", "", "d"}, lines("a\nb\r\nc\r\rd"))
+	assert.Equal(t, []string{"a b\x1cc\x85d\ve\ff"}, lines("a b\x1cc\x85d\ve\ff\n"))
+	assert.Equal(t, []string{"", ""}, lines("\n\r\n"))
+	assert.Empty(t, lines(""))
 }
 
 func utc(year int, month time.Month, day, hour, minute, second int) time.Time {
@@ -123,7 +157,8 @@ func TestLineTime(t *testing.T) {
 
 func TestSyslogCountsUndatedLines(t *testing.T) {
 	text := "2026-01-05T11:59:03Z node-a kernel: ok\nno time here\n\n\nJan  5 11:00:00 node-a x\r\nnope"
-	got, undated := Syslog(text, utc(2026, 1, 5, 12, 0, 0), time.UTC, "node-a")
+	got, undated, cut := Syslog(text, utc(2026, 1, 5, 12, 0, 0), time.UTC, "node-a", MaxEntries)
+	assert.False(t, cut)
 
 	assert.Equal(t, 2, undated)
 	require.Len(t, got, 2)
@@ -131,7 +166,7 @@ func TestSyslogCountsUndatedLines(t *testing.T) {
 	assert.Equal(t, int64(1767610800000000000), *got[1].TS)
 	assert.Equal(t, []wire.Resource{{Kind: "node", Hostname: "node-a"}}, got[1].Resources)
 
-	none, undated := Syslog("nothing\n", utc(2026, 1, 5, 12, 0, 0), time.UTC, "")
+	none, undated, _ := Syslog("nothing\n", utc(2026, 1, 5, 12, 0, 0), time.UTC, "", MaxEntries)
 	assert.Equal(t, []wire.Entry{}, none)
 	assert.Equal(t, 1, undated)
 

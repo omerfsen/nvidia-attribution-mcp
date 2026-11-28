@@ -16,6 +16,7 @@ package logroot
 
 import (
 	"fmt"
+	"io/fs"
 	"net"
 	"os"
 	"path/filepath"
@@ -438,8 +439,10 @@ func TestFIFODoesNotHang(t *testing.T) {
 	root := f.open()
 	inv := f.inventory(root)
 	require.Len(t, inv.Applog, 1)
+	root.Hash(inv)
+	require.Len(t, inv.Applog, 1)
 
-	// Swap the file for a FIFO after the inventory: reading must neither hang nor read it.
+	// Swap the file for a FIFO after the hash: reading must neither hang nor read it.
 	require.NoError(t, os.Remove(f.path("applog/job-1/a.log")))
 	require.NoError(t, syscall.Mkfifo(f.path("applog/job-1/a.log"), 0o644))
 
@@ -457,31 +460,47 @@ func TestFIFODoesNotHang(t *testing.T) {
 	}
 }
 
+// Each swap below keeps the size and the bytes, so the size and hash checks pass and only
+// the device and inode comparison in openChecked can refuse it. The original is renamed away,
+// never deleted, so the new file cannot reuse its inode number (ext4 hands a freed inode
+// number straight back).
 func TestSwapAfterLstatIsRefused(t *testing.T) {
 	f := newFixture(t, "["+goodRow+"]")
 	f.write("applog/job-1/a.log", "real\n")
-	f.write("applog/job-1/planted", "PLANTED\n")
+	f.write("applog/job-2/planted", "real\n") // another job's file: same size, same bytes
 	root := f.open()
 	inv := f.inventory(root)
-	require.Len(t, inv.Applog, 2)
+	require.Len(t, inv.Applog, 1)
+	root.Hash(inv)
+	require.Len(t, inv.Applog, 1)
 
 	file := inv.Applog[0]
 	require.Equal(t, "a.log", file.Display)
 
-	// Replaced by a symlink to another file of the same size: os.Root follows it, and the
-	// device and inode check refuses it.
-	require.NoError(t, os.Remove(f.path("applog/job-1/a.log")))
-	require.NoError(t, os.Symlink("planted", f.path("applog/job-1/a.log")))
+	moveAway := func() { require.NoError(t, os.Rename(f.path("applog/job-1/a.log"), f.path("applog/job-1/a.orig"))) }
+	moveBack := func() { require.NoError(t, os.Rename(f.path("applog/job-1/a.orig"), f.path("applog/job-1/a.log"))) }
+
+	// A symlink to the other job's file: os.Root follows it, and the inode check refuses it.
+	moveAway()
+	require.NoError(t, os.Symlink("../job-2/planted", f.path("applog/job-1/a.log")))
 
 	_, err := root.ReadWindow(&file)
-	assert.Equal(t, KindChanged, KindOf(err))
+	assert.Equal(t, KindChanged, KindOf(err), "symlink to a same-sized file")
 
-	// Replaced by another regular file: another inode, refused too.
+	// The original back in place reads: the refusals above are not a read that always fails.
 	require.NoError(t, os.Remove(f.path("applog/job-1/a.log")))
-	f.write("applog/job-1/a.log", "rea1\n")
+	moveBack()
+
+	data, err := root.ReadWindow(&file)
+	require.NoError(t, err)
+	assert.Equal(t, "real\n", string(data))
+
+	// Another regular file with the same bytes, written while the original still exists.
+	moveAway()
+	f.write("applog/job-1/a.log", "real\n")
 
 	_, err = root.ReadWindow(&file)
-	assert.Equal(t, KindChanged, KindOf(err))
+	assert.Equal(t, KindChanged, KindOf(err), "another inode")
 
 	// The same file, other bytes after the hash: refused at send.
 	f.write("applog/job-1/b.log", "same\n")
@@ -495,6 +514,115 @@ func TestSwapAfterLstatIsRefused(t *testing.T) {
 			assert.Equal(t, KindChanged, KindOf(err))
 		}
 	}
+}
+
+// A file that grew after the hash keeps the bytes of its old window, so only the size
+// comparison notices it.
+func TestGrownFileIsRefused(t *testing.T) {
+	f := newFixture(t, "["+goodRow+"]")
+	f.write("applog/job-1/a.log", "first\n")
+	root := f.open()
+	inv := f.inventory(root)
+	root.Hash(inv)
+	require.Len(t, inv.Applog, 1)
+
+	file, err := os.OpenFile(f.path("applog/job-1/a.log"), os.O_WRONLY|os.O_APPEND, 0)
+	require.NoError(t, err)
+	_, err = file.WriteString("second\n")
+	require.NoError(t, err)
+	require.NoError(t, file.Close())
+
+	_, err = root.ReadWindow(&inv.Applog[0])
+	assert.Equal(t, KindChanged, KindOf(err))
+}
+
+// A file that was never hashed has nothing to compare at send time, so it is not read.
+func TestUnhashedFileIsRefused(t *testing.T) {
+	f := newFixture(t, "["+goodRow+"]")
+	f.write("applog/job-1/a.log", "a\n")
+	root := f.open()
+	inv := f.inventory(root)
+	require.Len(t, inv.Applog, 1)
+
+	_, err := root.ReadWindow(&inv.Applog[0])
+	require.ErrorIs(t, err, ErrNotHashed)
+	assert.Equal(t, KindReadError, KindOf(err))
+}
+
+// The listing and the child Lstats go through the opened directories, so a job directory
+// (or applog/ itself) swapped for a symlink after it was opened is not followed.
+func TestListingStaysInTheOpenedDirectory(t *testing.T) {
+	f := newFixture(t, "["+goodRow+"]")
+	f.write("applog/job-1/a.log", "mine\n")
+	f.write("applog/job-2/a.log", "other job\n")
+	f.write("elsewhere/job-1/a.log", "elsewhere\n")
+	root := f.open()
+	inv := &Inventory{Skipped: map[string]int{}, Warnings: []Warning{}}
+
+	top, ok := root.openDir(inv, root.root, "applog", "applog", map[string]int{})
+	require.True(t, ok)
+
+	defer func() { _ = top.Close() }()
+
+	job, ok := root.openDir(inv, top, "job-1", "applog/job-1", map[string]int{})
+	require.True(t, ok)
+
+	defer func() { _ = job.Close() }()
+
+	// Swap the job directory for a link to another job, and applog/ for a link elsewhere.
+	require.NoError(t, os.Rename(f.path("applog/job-1"), f.path("applog/job-1.orig")))
+	require.NoError(t, os.Symlink("job-2", f.path("applog/job-1")))
+	require.NoError(t, os.Rename(f.path("applog"), f.path("applog.orig")))
+	require.NoError(t, os.Symlink("elsewhere", f.path("applog")))
+
+	files, present := root.listDir(inv, job, "applog/job-1", "applog/job-1", map[string]int{})
+	require.True(t, present)
+	require.Len(t, files, 1)
+	assert.Equal(t, int64(len("mine\n")), files[0].Size, "the opened job-1, not job-2 or elsewhere")
+	assert.Empty(t, inv.Warnings)
+
+	// A lookup through the opened applog/ still finds the original job-1 (now job-1.orig).
+	_, ok = root.openDir(inv, top, "job-1.orig", "applog/job-1.orig", map[string]int{})
+	assert.True(t, ok)
+}
+
+// swapOnLstat runs swap right after each Lstat.
+type swapOnLstat struct {
+	*os.Root
+	swap func()
+}
+
+func (s *swapOnLstat) Lstat(name string) (fs.FileInfo, error) {
+	info, err := s.Root.Lstat(name)
+	s.swap()
+
+	return info, err
+}
+
+// A directory swapped for a symlink between its Lstat and its open is refused: the opened
+// directory is not the one the Lstat saw.
+func TestDirectorySwappedBeforeOpenIsRefused(t *testing.T) {
+	f := newFixture(t, "["+goodRow+"]")
+	f.write("applog/job-1/a.log", "mine\n")
+	f.write("applog/job-2/a.log", "other\n")
+	root := f.open()
+
+	parent, err := root.root.OpenRoot("applog")
+	require.NoError(t, err)
+
+	defer func() { _ = parent.Close() }()
+
+	swapping := &swapOnLstat{Root: parent, swap: func() {
+		require.NoError(t, os.Rename(f.path("applog/job-1"), f.path("applog/job-1.orig")))
+		require.NoError(t, os.Symlink("job-2", f.path("applog/job-1")))
+	}}
+
+	inv := &Inventory{Skipped: map[string]int{}, Warnings: []Warning{}}
+	counts := map[string]int{}
+
+	_, ok := root.openDirFrom(inv, swapping, "job-1", "applog/job-1", counts)
+	assert.False(t, ok)
+	assert.Equal(t, 1, counts[KindNotRegular])
 }
 
 func TestTooManyFiles(t *testing.T) {

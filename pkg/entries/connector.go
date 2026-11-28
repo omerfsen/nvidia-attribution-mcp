@@ -16,6 +16,7 @@ package entries
 
 import (
 	"context"
+	"strings"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
@@ -143,43 +144,48 @@ func (c *Connector) build(file *logroot.File) ([]byte, Prepared, string) {
 }
 
 // Observation encodes one file window as an ObservationV2. kind is non-empty when it must
-// not be sent.
+// not be sent. The cap of maxEntries is applied while the window is split, and entries are
+// encoded one at a time into the output, so memory stays near the window and output sizes
+// whatever the lines are.
 func Observation(row *logroot.Row, source, node string, data []byte) ([]byte, Prepared, string) {
 	text := DecodeReplace(data)
 
-	var (
-		list     []wire.Entry
-		prepared Prepared
-	)
+	var prepared Prepared
+
+	encodedContext, err := wire.Encode(Context(row, source))
+	if err != nil {
+		return nil, prepared, logroot.KindReadError
+	}
 
 	if source == wire.SourceApplog {
-		list = Applog(text)
-	} else {
-		list, prepared.Undated = Syslog(text, row.End, row.LineZone, node)
+		var tail string
+
+		tail, prepared.EntriesCut = applogTail(text, maxEntries)
+
+		// Each piece encodes to at least {\"body\":\"\"}, plus a comma, plus its own bytes.
+		pieces := strings.Count(tail, "\n") + 1
+		w := newObservationWriter(encodedContext, min(len(tail)+pieces*len(`{\"body\":\"\"},`), maxEncodedBytes))
+
+		eachPiece(tail, func(line string) { w.add(line, 0, false) })
+
+		return finishObservation(w, prepared)
 	}
 
-	if len(list) > maxEntries {
-		list, prepared.EntriesCut = list[len(list)-maxEntries:], true
-	}
+	w := newObservationWriter(encodedContext, min(len(text), maxEncodedBytes))
+	w.resources = nodeResources(node)
 
-	prepared.Entries = len(list)
+	prepared.Undated, prepared.EntriesCut = syslogLines(text, row.End, row.LineZone, maxEntries,
+		func(line string, ts int64) { w.add(line, ts, true) })
 
-	encodedEntries, err := wire.Encode(list)
-	if err != nil {
-		return nil, prepared, logroot.KindReadError
-	}
+	return finishObservation(w, prepared)
+}
 
-	if len(encodedEntries) > maxEncodedBytes {
-		return nil, prepared, KindTooLargeEncoded
-	}
+func finishObservation(w *observationWriter, prepared Prepared) ([]byte, Prepared, string) {
+	prepared.Entries = w.count
 
-	body, err := wire.Encode(wire.Observation{Context: Context(row, source), Body: string(encodedEntries)})
-	if err != nil {
-		return nil, prepared, logroot.KindReadError
-	}
-
-	if len(body) > maxEncodedBytes {
-		return nil, prepared, KindTooLargeEncoded
+	body, kind := w.finish()
+	if kind != "" {
+		return nil, prepared, kind
 	}
 
 	prepared.Bytes = len(body)

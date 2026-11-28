@@ -305,7 +305,8 @@ func (c *Client) send(call, requests context.Context, id string, plan Plan, out 
 }
 
 func (c *Client) observe(requests context.Context, id string, item Item) ObservationResult {
-	result := ObservationResult{Ref: item.Ref, State: ObservationFailed, Bytes: len(item.Body)}
+	// Dropped is never nil, on every return below.
+	result := ObservationResult{Ref: item.Ref, State: ObservationFailed, Bytes: len(item.Body), Dropped: map[string]int64{}}
 
 	ctx, cancel := context.WithTimeout(requests, c.config.RequestTimeout)
 	defer cancel()
@@ -329,7 +330,10 @@ func (c *Client) observe(requests context.Context, id string, item Item) Observa
 		result.State = ObservationDelivered
 		result.ObservationID = &reply.ObservationID
 		result.Accepted = reply.Ingest.Accepted
-		result.Dropped = reply.Ingest.Dropped
+
+		if reply.Ingest.Dropped != nil {
+			result.Dropped = reply.Ingest.Dropped
+		}
 	case http.StatusConflict:
 		// An identical observation is already in the session: delivered, not failed.
 		result.State = ObservationDuplicate
@@ -347,10 +351,6 @@ func (c *Client) observe(requests context.Context, id string, item Item) Observa
 		if r.status >= 300 && r.status < 400 {
 			result.Kind = KindRedirect
 		}
-	}
-
-	if result.Dropped == nil {
-		result.Dropped = map[string]int64{}
 	}
 
 	return result

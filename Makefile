@@ -22,7 +22,7 @@ help:
 	@echo "  make test               unit tests, parity goldens included; no Service needed"
 	@echo "  make lab-core           the core packages against the running lab Service (make lab-up first)"
 	@echo "  make goldens-setup      create lab/.venv (CPython 3.12 by uv, hashed requirements; uses the network)"
-	@echo "  make goldens            rewrite testdata/goldens with the pinned Blueprint (needs lab-fetch; offline)"
+	@echo "  make goldens            lab-fetch, then rewrite testdata/goldens with the pinned Blueprint"
 	@echo "  make lab-fetch          fetch the pinned upstream tree into lab/service/.work/src and verify its SHA and tree"
 	@echo "                          (ATTRIBUTION_CLONE=<dir> reads it from a local clone with git archive)"
 	@echo "  make lab-build          lab-fetch, then build the lab Service image (lab/service/pin.env: LAB_IMAGE)"
@@ -59,9 +59,14 @@ lab-core:
 goldens-setup:
 	lab/goldens/setup.sh
 
-goldens:
+# lab-fetch first: it re-extracts and re-hashes the whole pinned tree that gen.py imports
+# (gen.py's own lock check covers only the files the goldens depend on), and -B keeps Python
+# from writing bytecode into it.
+goldens: lab-fetch
 	@test -x $(PYTHON) || { echo "run make goldens-setup first" >&2; exit 2; }
-	nice -n 10 $(PYTHON) -I lab/goldens/gen.py
+	nice -n 10 $(PYTHON) -I -B lab/goldens/gen.py
+	@if find lab/service/.work/src -name __pycache__ -o -name '*.pyc' | grep -q .; then \
+		echo "goldens: bytecode was written into the verified tree" >&2; exit 1; fi
 
 lab-fetch:
 	lab/service/fetch.sh

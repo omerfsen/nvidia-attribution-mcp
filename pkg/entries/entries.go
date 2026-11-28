@@ -25,66 +25,137 @@ import (
 
 // Applog splits text on "\n" exactly, as the Blueprint's entries_from_text: "\r" is kept,
 // and so are empty entries, including the one after a final newline. Only the body is set;
-// the Service reads times and ranks itself.
-func Applog(text string) []wire.Entry {
-	lines := strings.Split(text, "\n")
-	out := make([]wire.Entry, len(lines))
+// the Service reads times and ranks itself. At most limit entries are returned, the last
+// ones, and cut says whether earlier ones were dropped.
+func Applog(text string, limit int) (out []wire.Entry, cut bool) {
+	tail, cut := applogTail(text, limit)
+	out = make([]wire.Entry, 0, strings.Count(tail, "\n")+1)
 
-	for i, line := range lines {
-		out[i] = wire.Entry{Body: line}
+	eachPiece(tail, func(line string) { out = append(out, wire.Entry{Body: line}) })
+
+	return out, cut
+}
+
+// applogTail returns the end of text that holds its last limit "\n"-separated pieces,
+// found by walking back from the end, so a window of newlines costs nothing per line.
+func applogTail(text string, limit int) (string, bool) {
+	end := len(text)
+
+	for range max(limit, 1) {
+		i := strings.LastIndexByte(text[:end], '\n')
+		if i < 0 {
+			return text, false
+		}
+
+		end = i
 	}
 
-	return out
+	return text[end+1:], true
+}
+
+// eachPiece calls fn for each piece of text split on "\n", as strings.Split would return
+// them, without building the list.
+func eachPiece(text string, fn func(string)) {
+	for {
+		line, rest, found := strings.Cut(text, "\n")
+		fn(line)
+
+		if !found {
+			return
+		}
+
+		text = rest
+	}
 }
 
 // Syslog returns one entry per dated, non-empty line, each declaring node (as written in
 // the row) and the line's time in nanoseconds. undated counts the lines dropped because no
-// supported timestamp starts them: they are reported, never guessed.
+// supported timestamp starts them: they are reported, never guessed. At most limit entries
+// are returned, the last dated ones, and cut says whether earlier ones were dropped; undated
+// counts the whole text. The entries share one Resources slice.
 //
 // Lines are split on "\n", "\r\n" and "\r". windowEnd gives the year to a yearless RFC 3164
 // time; zone is where an offsetless time (RFC 3164, dmesg -T) is read.
-func Syslog(text string, windowEnd time.Time, zone *time.Location, node string) (out []wire.Entry, undated int) {
+func Syslog(text string, windowEnd time.Time, zone *time.Location, node string, limit int) (
+	out []wire.Entry, undated int, cut bool,
+) {
 	out = []wire.Entry{}
+	resources := nodeResources(node)
 
-	for _, line := range splitLines(text) {
+	undated, cut = syslogLines(text, windowEnd, zone, limit, func(line string, ts int64) {
+		out = append(out, wire.Entry{Body: line, TS: &ts, Resources: resources})
+	})
+
+	return out, undated, cut
+}
+
+func nodeResources(node string) []wire.Resource {
+	if node == "" {
+		return nil
+	}
+
+	return []wire.Resource{{Kind: "node", Hostname: node}}
+}
+
+// syslogLines calls emit for the last limit dated lines of text, in order, and counts the
+// undated ones. It walks the text twice, keeping nothing but counts: once to count the dated
+// lines, then to skip the ones over the limit and emit the rest. No list of lines is built.
+func syslogLines(text string, windowEnd time.Time, zone *time.Location, limit int,
+	emit func(line string, ts int64),
+) (undated int, cut bool) {
+	dated := 0
+
+	eachLine(text, func(line string) {
 		if line == "" {
-			continue
+			return
+		}
+
+		if _, ok := LineTime(line, windowEnd, zone); ok {
+			dated++
+		} else {
+			undated++
+		}
+	})
+
+	skip := 0
+	if dated > limit {
+		skip, cut = dated-limit, true
+	}
+
+	eachLine(text, func(line string) {
+		if line == "" {
+			return
 		}
 
 		when, ok := LineTime(line, windowEnd, zone)
-		if !ok {
-			undated++
-			continue
+
+		switch {
+		case !ok:
+		case skip > 0:
+			skip--
+		default:
+			emit(line, isotime.UnixNano(when))
 		}
+	})
 
-		ts := isotime.UnixNano(when)
-		entry := wire.Entry{Body: line, TS: &ts}
-
-		if node != "" {
-			entry.Resources = []wire.Resource{{Kind: "node", Hostname: node}}
-		}
-
-		out = append(out, entry)
-	}
-
-	return out, undated
+	return undated, cut
 }
 
-// splitLines splits on "\n", "\r\n" and "\r". Python's str.splitlines also splits on \v,
-// \f, \x1c-\x1e, \x85, U+2028 and U+2029; this connector does not, so a tenant-written
-// message cannot start a new "line" with those.
-func splitLines(text string) []string {
-	var lines []string
-
+// eachLine calls fn for each line of text split on "\n", "\r\n" and "\r", without building
+// the list. A final terminator ends the last line; it does not start an empty one. Python's
+// str.splitlines also splits on \v, \f, \x1c-\x1e, \x85, U+2028 and U+2029; this connector
+// does not, so a tenant-written message cannot start a new "line" with those.
+func eachLine(text string, fn func(string)) {
 	start := 0
 
 	for i := 0; i < len(text); i++ {
 		switch text[i] {
 		case '\n':
-			lines = append(lines, text[start:i])
+			fn(text[start:i])
 			start = i + 1
 		case '\r':
-			lines = append(lines, text[start:i])
+			fn(text[start:i])
+
 			if i+1 < len(text) && text[i+1] == '\n' {
 				i++
 			}
@@ -94,17 +165,33 @@ func splitLines(text string) []string {
 	}
 
 	if start < len(text) {
-		lines = append(lines, text[start:])
+		fn(text[start:])
 	}
-
-	return lines
 }
 
-// fields splits on ASCII space, tab, vertical tab and form feed.
-func fields(line string) []string {
-	return strings.FieldsFunc(line, func(r rune) bool {
-		return r == ' ' || r == '\t' || r == '\v' || r == '\f' || r == '\n' || r == '\r'
-	})
+// leadingFields returns the first three fields of line, split on ASCII space, tab, vertical
+// tab and form feed, and how many there are (at most 3). Nothing is allocated.
+func leadingFields(line string) (parts [3]string, n int) {
+	isSpace := func(c byte) bool {
+		return c == ' ' || c == '\t' || c == '\v' || c == '\f' || c == '\n' || c == '\r'
+	}
+
+	for i := 0; i < len(line) && n < len(parts); {
+		if isSpace(line[i]) {
+			i++
+			continue
+		}
+
+		start := i
+		for i < len(line) && !isSpace(line[i]) {
+			i++
+		}
+
+		parts[n] = line[start:i]
+		n++
+	}
+
+	return parts, n
 }
 
 var (
@@ -126,8 +213,8 @@ var (
 // latest that is not after windowEnd. Offsetless times are read in zone with Python's
 // fold=0 rule. Anything else is undated.
 func LineTime(line string, windowEnd time.Time, zone *time.Location) (time.Time, bool) {
-	parts := fields(line)
-	if len(parts) == 0 {
+	parts, n := leadingFields(line)
+	if n == 0 {
 		return time.Time{}, false
 	}
 
@@ -135,7 +222,7 @@ func LineTime(line string, windowEnd time.Time, zone *time.Location) (time.Time,
 		return when, true
 	}
 
-	if len(parts) >= 2 && rfc5424Header.MatchString(parts[0]) {
+	if n >= 2 && rfc5424Header.MatchString(parts[0]) {
 		if when, ok := isotime.ParseRFC3339(parts[1]); ok {
 			return when, true
 		}
@@ -146,7 +233,7 @@ func LineTime(line string, windowEnd time.Time, zone *time.Location) (time.Time,
 		return dmesgTime(match, zone)
 	}
 
-	return rfc3164(parts, windowEnd, zone)
+	return rfc3164(parts[:n], windowEnd, zone)
 }
 
 func dmesgTime(match []string, zone *time.Location) (time.Time, bool) {
