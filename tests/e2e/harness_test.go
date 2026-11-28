@@ -39,6 +39,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,8 +55,6 @@ import (
 const (
 	latestProtocol = "2026-07-28"
 	callTimeout    = 5 * time.Minute
-	// The machine label written into every result file.
-	machine = "build machine (arm64)"
 	// The staged corpus and its manifest, from upstream at the pin.
 	corpusDir   = "../../testdata/lab/sample-data"
 	corpusRows  = "../../testdata/goldens/corpus-rows.json"
@@ -65,6 +64,16 @@ const (
 )
 
 var binary = os.Getenv("E2E_BINARY")
+
+// machineLabel is the label written into every result file: RESULTS_LABEL (make e2e passes
+// it), or the build machine and its architecture.
+func machineLabel() string {
+	if label := os.Getenv("RESULTS_LABEL"); label != "" {
+		return label
+	}
+
+	return "build machine (" + runtime.GOARCH + ")"
+}
 
 // labPort is the published port of the lab Service.
 func labPort(t *testing.T) string {
@@ -345,6 +354,35 @@ func waitForAudit(t *testing.T, stderr *safeBuffer, n int, within time.Duration)
 	return nil
 }
 
+// serviceCall is one debug line the server writes per Service call when started with -d.
+type serviceCall struct {
+	Time      time.Time `json:"time"`
+	Message   string    `json:"msg"`
+	Route     string    `json:"route"`
+	ErrorKind string    `json:"error_kind"`
+	Status    int       `json:"status"`
+	Seconds   float64   `json:"seconds"`
+}
+
+// serviceCalls returns the server's debug lines for its calls to the Service, in order.
+func serviceCalls(t *testing.T, stderr string) []serviceCall {
+	t.Helper()
+
+	out := []serviceCall{}
+
+	for _, line := range strings.Split(stderr, "\n") {
+		if !strings.Contains(line, `"msg":"call to the Service"`) {
+			continue
+		}
+
+		var c serviceCall
+		require.NoError(t, json.Unmarshal([]byte(line), &c), line)
+		out = append(out, c)
+	}
+
+	return out
+}
+
 func waitForExit(command *exec.Cmd, within time.Duration) error {
 	deadline := time.Now().Add(within)
 
@@ -422,16 +460,21 @@ func deleteStatus(t *testing.T, id string) int {
 	return response.StatusCode
 }
 
-// serviceLogSince returns the lab container's log since a time, or "" when LAB_CONTAINER is
-// not set.
-func serviceLogSince(t *testing.T, since time.Time) string {
+// labContainer is the lab Service's container name (make e2e passes it from pin.env).
+func labContainer(t *testing.T) string {
 	t.Helper()
 
 	container := os.Getenv("LAB_CONTAINER")
-	if container == "" {
-		t.Log("LAB_CONTAINER not set: the Service log was not read")
-		return ""
-	}
+	require.Regexp(t, `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, container, "set LAB_CONTAINER to the lab Service's container (make e2e)")
+
+	return container
+}
+
+// serviceLogSince returns the lab container's log since a time.
+func serviceLogSince(t *testing.T, since time.Time) string {
+	t.Helper()
+
+	container := labContainer(t)
 
 	//nolint:gosec // The lab's own container name.
 	output, err := exec.Command("docker", "logs", "--since", since.UTC().Format(time.RFC3339), container).CombinedOutput()
@@ -512,7 +555,7 @@ func save(t *testing.T, name, claim string, body map[string]any) {
 	}
 
 	document := map[string]any{
-		"machine": machine, "case": name, "claim": claim,
+		"machine": machineLabel(), "case": name, "claim": claim,
 		"recorded": time.Now().UTC().Format(time.RFC3339),
 	}
 
@@ -534,17 +577,26 @@ func save(t *testing.T, name, claim string, body map[string]any) {
 	require.NoError(t, os.WriteFile(filepath.Join(directory, name+".json"), append(encoded, '\n'), 0o644))
 }
 
+// leakFree fails when the host name (as a whole word, whatever its length), a temporary
+// path or the home path is in text.
 func leakFree(t *testing.T, text string) {
 	t.Helper()
 
-	if host, err := os.Hostname(); err == nil && len(host) > 3 {
-		require.NotContains(t, strings.ToLower(text), strings.ToLower(host), "the host name must not appear in results")
-	}
+	host, err := os.Hostname()
+	require.NoError(t, err)
+	require.NotEmpty(t, host)
+	require.NotRegexp(t, `(?i)(^|[^A-Za-z0-9])`+regexp.QuoteMeta(host)+`($|[^A-Za-z0-9])`, text,
+		"the host name must not appear in results")
 
 	require.NotContains(t, text, os.TempDir(), "no temporary path may appear in results")
 
 	if home, err := os.UserHomeDir(); err == nil {
 		require.NotContains(t, text, home, "no home path may appear in results")
+	}
+
+	if name := os.Getenv("USER"); name != "" {
+		require.NotRegexp(t, `(^|[^A-Za-z0-9])`+regexp.QuoteMeta(name)+`($|[^A-Za-z0-9])`, text,
+			"the user name must not appear in results")
 	}
 }
 

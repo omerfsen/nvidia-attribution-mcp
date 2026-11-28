@@ -21,6 +21,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -73,10 +74,13 @@ func busyRoot(t *testing.T) string {
 }
 
 // SIGTERM while the Service is ingesting a large observation. A normal finish also leaves
-// the session deleted, so the test asserts what only the shutdown path produces: the audit
-// line says the call was cancelled, not ok, with fewer observations sent than there are
-// files; an observation that was in flight at the signal still completed on the Service
-// (the grace); and the session was then deleted, which a final DELETE answering 404 confirms.
+// the session deleted, and the Service finishes an abandoned POST by itself, so neither the
+// final 404 nor the Service's counters can tell the grace apart from no grace. What only the
+// grace produces is in the server's own record (-d writes one line per Service call): the
+// POST in flight at the signal answers 201 after the signal, the audit counts no failed
+// observation, and the DELETE goes after that POST and answers 204 at once, because no
+// ingest is left for it to wait behind. Without the grace the POST is cancelled (the audit
+// counts it failed) and the DELETE waits inside the Service or times out (session pending).
 // It also checks the second call is refused, not queued, while the first runs.
 func TestSIGTERMWhileTheServiceIsBusy(t *testing.T) {
 	root := busyRoot(t)
@@ -85,6 +89,7 @@ func TestSIGTERMWhileTheServiceIsBusy(t *testing.T) {
 	var stderr safeBuffer
 
 	command := serverCommand(t, root, withService(t, nil))
+	command.Args = append(command.Args, "-d")
 	command.Stderr = &stderr
 	session := connect(t, command)
 
@@ -123,7 +128,8 @@ func TestSIGTERMWhileTheServiceIsBusy(t *testing.T) {
 	require.True(t, second.IsError)
 	assert.True(t, strings.HasPrefix(message(second), "busy: "), message(second))
 
-	// Long enough for the client to read and post the next 8 MiB window.
+	// Long enough for the client to read and post the next 8 MiB window, well short of the
+	// seconds the Service takes to ingest it.
 	time.Sleep(500 * time.Millisecond)
 
 	atSignal := readMetrics(t)
@@ -147,15 +153,48 @@ func TestSIGTERMWhileTheServiceIsBusy(t *testing.T) {
 		}
 	}
 
+	// The server's own record of its Service calls, from -d.
+	var posts []serviceCall
+
+	deleteCall := serviceCall{}
+	deleteAfterPosts := true
+
+	for _, c := range serviceCalls(t, stderr.String()) {
+		switch c.Route {
+		case "POST /v2/attributor/{att_id}/observation":
+			posts = append(posts, c)
+			deleteAfterPosts = deleteAfterPosts && deleteCall.Route == ""
+		case "DELETE /v2/attributor/{att_id}":
+			require.Empty(t, deleteCall.Route, "one DELETE")
+			deleteCall = c
+		}
+	}
+
+	require.NotEmpty(t, posts)
+	inFlight := posts[len(posts)-1]
+	deleteAt := deleteCall.Time
+
 	assert.Equal(t, "refused_busy", lines[0].Outcome, "the second call was refused while the first ran")
 	assert.Equal(t, "failed", run.Outcome, "a normal finish would be ok")
 	assert.Equal(t, "cancelled", run.Kind)
 	assert.Equal(t, "deleted", run.Session)
 	assert.Less(t, run.Sent, busyNodes+1, "sending stopped before the last file")
-	assert.Positive(t, run.Sent)
+	assert.Equal(t, landedAtSignal+1, run.Sent, "one observation was in flight at the signal, and no new one started")
+	assert.Equal(t, 0, run.Failed, "the in-flight observation was not abandoned (the grace)")
+
+	assert.Len(t, posts, run.Sent, "one debug line per observation sent")
+	for i, p := range posts {
+		assert.Equal(t, 201, p.Status, "observation %d: %+v", i+1, p)
+	}
+
+	assert.True(t, inFlight.Time.After(signalled), "the in-flight observation answered after the signal (the grace): %s, signal %s",
+		inFlight.Time.Format(time.RFC3339Nano), signalled.Format(time.RFC3339Nano))
+	assert.True(t, deleteAfterPosts && !deleteAt.Before(inFlight.Time), "the DELETE went after the in-flight POST")
+	assert.Equal(t, 204, deleteCall.Status, "the DELETE answered: %+v", deleteCall)
+	assert.Less(t, deleteCall.Seconds, 2.0, "the DELETE did not wait behind an ingest")
 
 	landed := after.since(before, observations)
-	assert.Greater(t, landed, landedAtSignal, "an observation in flight at the signal still completed")
+	assert.Greater(t, landed, landedAtSignal, "an observation in flight at the signal completed")
 	assert.Equal(t, run.Sent, landed+after.since(before, "POST /v2/attributor/{att_id}/observation 5xx")+
 		after.since(before, "POST /v2/attributor/{att_id}/observation 4xx"), "every observation sent reached the Service")
 	assert.Equal(t, 1, after.since(before, creates), "one create: the second call was refused, not queued")
@@ -164,13 +203,23 @@ func TestSIGTERMWhileTheServiceIsBusy(t *testing.T) {
 	assert.Equal(t, 404, deleteStatus(t, run.AttributorID), "a final DELETE finds nothing")
 	assert.Less(t, exited, 16*time.Second, "the process waits at most the grace plus the DELETE")
 
-	save(t, "sigterm-while-busy", "SIGTERM while the Service ingested an 8 MiB observation: the in-flight "+
-		"observation finished (grace), no new one started, the session was deleted, and the process exited.", map[string]any{
+	save(t, "sigterm-while-busy", "SIGTERM while the Service ingested an 8 MiB observation: the observation in "+
+		"flight at the signal answered 201 after it (the shutdown grace; the audit counts no failed observation), "+
+		"no new one started, the DELETE went after that POST and answered 204, and the process exited.", map[string]any{
 		"job":         map[string]any{"nodes": busyNodes, "syslog_bytes_per_node": busyFileBytes},
 		"second_call": map[string]any{"is_error": second.IsError, "message": message(second)},
 		"audit": map[string]any{
 			"outcome": run.Outcome, "kind": run.Kind, "session": run.Session, "observations_sent": run.Sent,
-			"bytes_sent": run.BytesSent, "duration_ms": run.DurationMS, "attributor_id_present": run.AttributorID != "",
+			"observations_failed": run.Failed, "bytes_sent": run.BytesSent, "duration_ms": run.DurationMS,
+			"attributor_id_present": run.AttributorID != "",
+		},
+		"server_debug_log": map[string]any{
+			"observation_statuses":                  statuses(posts),
+			"in_flight_observation_seconds":         inFlight.Seconds,
+			"in_flight_observation_after_signal_ms": inFlight.Time.Sub(signalled).Milliseconds(),
+			"delete_status":                         deleteCall.Status,
+			"delete_seconds":                        deleteCall.Seconds,
+			"delete_after_in_flight_observation_ms": deleteAt.Sub(inFlight.Time).Milliseconds(),
 		},
 		"service": map[string]any{
 			"observations_landed_at_signal": landedAtSignal, "observations_landed_after": landed,
@@ -181,6 +230,15 @@ func TestSIGTERMWhileTheServiceIsBusy(t *testing.T) {
 		"exit_after_signal_ms":              exited.Milliseconds(),
 		"call_result":                       map[string]any{"is_error": result.IsError, "message": message(result)},
 	})
+}
+
+func statuses(calls []serviceCall) []int {
+	out := []int{}
+	for _, c := range calls {
+		out = append(out, c.Status)
+	}
+
+	return out
 }
 
 // An address that accepts connections and never answers: the call ends at its own probe
@@ -326,6 +384,113 @@ func TestASquatterIsRefused(t *testing.T) {
 				"service_requests_seen": seen,
 			},
 		})
+}
+
+// containerCommand runs the binary in a container that shares the lab Service's network
+// namespace, so the Service's own socket, owned by its uid 10001, is the one the owner check
+// reads. The container runs as 65532, read-only, with no capabilities; the log root is
+// mounted read-only. It uses the lab image (already local) only as a base for the static
+// binary, with the binary as the entrypoint.
+func containerCommand(t *testing.T, root string, settings map[string]string) *exec.Cmd {
+	t.Helper()
+	needBinary(t)
+
+	image := os.Getenv("LAB_IMAGE")
+	require.NotEmpty(t, image, "set LAB_IMAGE (make e2e)")
+
+	name := fmt.Sprintf("nvidia-attribution-mcp-e2e-%d-%d", os.Getpid(), time.Now().UnixNano())
+	args := []string{
+		"run", "--rm", "-i", "--pull=never", "--name", name, "--network=container:" + labContainer(t),
+		"--user", "65532:65532", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+		"-v", binary + ":/server:ro", "-v", root + ":/logs:ro", "--entrypoint", "/server",
+		"-e", "ATTRIBUTION_MCP_LOG_ROOT=/logs",
+	}
+
+	for key, value := range settings {
+		args = append(args, "-e", key+"="+value)
+	}
+
+	t.Cleanup(func() { _ = exec.Command("docker", "rm", "-f", name).Run() }) //nolint:gosec // Our own name.
+
+	command := exec.Command("docker", append(args, image)...) //nolint:gosec // The lab's own image.
+	command.Stderr = os.Stderr
+
+	return command
+}
+
+// The owner check against the Service's own socket: inside the Service's network namespace
+// the listening socket is the Service's (uid 10001), not docker-proxy's. Told 10001 it
+// passes and a diagnosis runs; told 0 it refuses and nothing reaches the Service.
+func TestOwnerCheckAgainstTheServicesOwnSocket(t *testing.T) {
+	root := stageRoot(t, true)
+	// The Service's own port inside its network namespace (lab/service/up.sh).
+	const insideURL = "http://127.0.0.1:8000"
+
+	saved := map[string]any{}
+
+	t.Run("service_uid", func(t *testing.T) {
+		before := readMetrics(t)
+		session := connect(t, containerCommand(t, root, map[string]string{
+			"ATTRIBUTION_MCP_SERVICE_URL": insideURL,
+			"ATTRIBUTION_MCP_SERVICE_UID": serviceUID, "ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS": "1",
+		}))
+
+		status, statusTook := call(t, session, "attribution_service_status", nil)
+		statusOut := asMap(t, status)
+		service := statusOut["service"].(map[string]any)
+		assert.Equal(t, "passed", service["owner_check"])
+		assert.Equal(t, true, service["reachable"])
+		assert.Equal(t, "2.0.0", service["version"])
+		assert.Equal(t, false, statusOut["log_root"].(map[string]any)["writable_warning"])
+
+		result, took := call(t, session, "attribution_diagnose_job", map[string]any{"job": "workload-0001"})
+
+		var d diagnosis
+		decode(t, result, &d)
+		assert.Equal(t, "Fail InfraHW", d.Verdict.AttributionOutcome)
+		assert.Equal(t, "deleted", d.Session.Deleted)
+
+		after := readMetrics(t)
+		assert.Equal(t, 1, after.since(before, creates))
+		assert.Equal(t, 1, after.since(before, deletes))
+
+		saved["service_uid_10001"] = map[string]any{
+			"status":   record(t, "attribution_service_status", map[string]any{}, status, statusTook),
+			"diagnose": map[string]any{"attribution_outcome": d.Verdict.AttributionOutcome, "session": d.Session.Deleted, "duration_ms": took.Milliseconds()},
+			"service":  map[string]any{"creates": after.since(before, creates), "deletes": after.since(before, deletes)},
+		}
+	})
+
+	t.Run("wrong_uid", func(t *testing.T) {
+		before := readMetrics(t)
+		session := connect(t, containerCommand(t, root, map[string]string{
+			"ATTRIBUTION_MCP_SERVICE_URL": insideURL, "ATTRIBUTION_MCP_SERVICE_UID": "0",
+		}))
+
+		result, took := call(t, session, "attribution_diagnose_job", map[string]any{"job": "workload-0001"})
+		require.True(t, result.IsError)
+		assert.True(t, strings.HasPrefix(message(result), "wrong_owner: "), message(result))
+
+		after := readMetrics(t)
+		seen := 0
+
+		for key, value := range after {
+			if !strings.HasSuffix(key, "/metrics 2xx") {
+				seen += int(value - before[key])
+			}
+		}
+
+		assert.Zero(t, seen, "nothing reached the Service")
+
+		saved["service_uid_0"] = map[string]any{
+			"diagnose":              record(t, "attribution_diagnose_job", map[string]any{"job": "workload-0001"}, result, took),
+			"service_requests_seen": seen,
+		}
+	})
+
+	save(t, "owner-check-service-socket", "The binary in a container sharing the lab Service's network namespace "+
+		"(uid 65532, read-only, no capabilities): the owner check passes for the Service's uid 10001 and a diagnosis "+
+		"runs; for uid 0 it refuses with nothing sent.", saved)
 }
 
 // Nothing listens: not_running at once, and the status says so.

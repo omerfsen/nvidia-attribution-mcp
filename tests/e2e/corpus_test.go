@@ -162,28 +162,54 @@ func parsePairs(text string) []pair {
 	return out
 }
 
-// rootMatch compares the Service's root symptom with the manifest's: equal, or the
-// manifest names only the leading part (it writes "XID-31" for "XID-31-MMU_ERR_FLT").
+// rootMatch compares the Service's root symptom with the manifest's: equal, or, for the
+// XID-31 jobs only, the manifest names the leading part ("XID-31" for "XID-31-MMU_ERR_FLT").
 func rootMatch(service, manifest string) string {
 	switch {
 	case service == manifest:
 		return "equal"
-	case strings.HasPrefix(service, manifest+"-"):
+	case manifest == "XID-31" && strings.HasPrefix(service, manifest+"-"):
 		return "manifest_is_prefix"
 	}
 
 	return "different"
 }
 
-// markerLine is the 1-based line of the staged evidence file that holds the manifest's
-// marker, or 0.
-func markerLine(t *testing.T, root, relative, marker string) int {
+// otherRootLines are the jobs whose root the Service cites on a line of the evidence file
+// that does not hold evidence_marker, each with the text that line must hold instead. For
+// 0046-0048 the Service cites the RuntimeError line after the marker line; for 0067 and 0068
+// another of the job's eight "Lost connection to GPU" lines, which one changing between
+// Service restarts (docs/build-log.md, step 4).
+var otherRootLines = map[string]string{
+	"workload-0046": "CUDA error: an illegal memory access was encountered",
+	"workload-0047": "CUDA error: an illegal memory access was encountered",
+	"workload-0048": "CUDA error: an illegal memory access was encountered",
+	"workload-0067": "nv-fabricmanager: Lost connection to GPU on nodeId 1, systemGuid 0xaaa, gpuGUID ",
+	"workload-0068": "nv-fabricmanager: Lost connection to GPU on nodeId 1, systemGuid 0xaaa, gpuGUID ",
+}
+
+// noRefRoots are the jobs whose root the Service builds from the scheduler state
+// (slurm_info), so no file line exists.
+var noRefRoots = []string{"workload-0065", "workload-0066", "workload-0101", "workload-0111"}
+
+// fileLines are the lines of a staged evidence file, split on "\n" as the applog connector
+// splits them (the corpus syslog files have no "\r").
+func fileLines(t *testing.T, root, relative string) []string {
 	t.Helper()
 
 	data, err := os.ReadFile(filepath.Join(root, relative))
 	require.NoError(t, err)
+	require.NotContains(t, string(data), "\r", relative)
 
-	for i, line := range strings.Split(string(data), "\n") {
+	return strings.Split(string(data), "\n")
+}
+
+// markerLine is the first 1-based line of the staged evidence file that holds the manifest's
+// marker, or 0.
+func markerLine(t *testing.T, root, relative, marker string) int {
+	t.Helper()
+
+	for i, line := range fileLines(t, root, relative) {
 		if strings.Contains(line, marker) {
 			return i + 1
 		}
@@ -191,6 +217,46 @@ func markerLine(t *testing.T, root, relative, marker string) int {
 
 	return 0
 }
+
+// rootRef says what the root's file_ref points at: "marker_in_line" (the cited line holds
+// evidence_marker), "named_other_line" (one of otherRootLines, and the line holds its text),
+// "no_file_ref", "other_file", or "wrong_line" (anything else).
+func rootRef(t *testing.T, root string, job manifestJob, r *corpusRow) string {
+	t.Helper()
+
+	switch {
+	case r.RootFile == "":
+		return "no_file_ref"
+	case r.RootFile != r.ExpectedFile:
+		return "other_file"
+	}
+
+	lines := fileLines(t, root, r.RootFile)
+	if r.RootLine < 1 || r.RootLine > len(lines) {
+		return "wrong_line"
+	}
+
+	text := lines[r.RootLine-1]
+
+	switch other, named := otherRootLines[job.ID]; {
+	case strings.Contains(text, job.EvidenceMarker):
+		return "marker_in_line"
+	case named && strings.Contains(text, other):
+		return "named_other_line"
+	}
+
+	return "wrong_line"
+}
+
+// onlyInHints and outsideJob are the jobs whose responsible nodes differ from the manifest's.
+// Upstream puts the node a tenant wrote as responsible_node= in the log text among the
+// responsible nodes; this server keeps it apart in log_text_node_hints (owner decision 4).
+// For 0073 and 0074 the Service names 127.0.0.1, from the NCCL line, which is not a job node
+// and is dropped with node_outside_job.
+var (
+	onlyInHints = []string{"workload-0043", "workload-0044", "workload-0079", "workload-0080"}
+	outsideJob  = []string{"workload-0073", "workload-0074"}
+)
 
 // labImage names the lab Service image and its ID, when LAB_IMAGE is set.
 func labImage(t *testing.T) map[string]any {
@@ -347,23 +413,13 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 
 		if d.RootSymptom != nil {
 			r.RootSource = d.RootSymptom.Source
-		}
 
-		r.RootRef = "no_file_ref"
-
-		if d.RootSymptom != nil && d.RootSymptom.FileRef != nil {
-			ref := d.RootSymptom.FileRef
-			r.RootFile, r.RootLine = ref.filePath(job.ID), ref.Line
-
-			switch {
-			case r.RootFile != r.ExpectedFile:
-				r.RootRef = "other_file"
-			case r.RootLine == r.MarkerLine:
-				r.RootRef = "marker_line"
-			default:
-				r.RootRef = "same_file_other_line"
+			if ref := d.RootSymptom.FileRef; ref != nil {
+				r.RootFile, r.RootLine = ref.filePath(job.ID), ref.Line
 			}
 		}
+
+		r.RootRef = rootRef(t, root, job, &r)
 
 		rows = append(rows, r)
 		t.Logf("%s: %s, root %q, %d ms", job.ID, r.Outcome, r.Root, r.DurationMS)
@@ -473,7 +529,7 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 	fileMismatch, notComplete, notDeleted := []string{}, []string{}, []string{}
 	rootMatches, refMatches := map[string]int{}, map[string]int{}
 	rootNotEqual, refNotMarker := []map[string]any{}, []map[string]any{}
-	nodeDifferences, unexplainedNodes := []map[string]any{}, []string{}
+	nodeDifferences, nodeMismatches := []map[string]any{}, []string{}
 	offender := []string{}
 
 	for i, job := range m.Jobs {
@@ -487,16 +543,27 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 				"service": r.Root, "match": r.RootMatch})
 		}
 
-		if r.RootRef != "marker_line" {
+		if r.RootRef != "marker_in_line" {
 			refNotMarker = append(refNotMarker, map[string]any{"job": job.ID, "match": r.RootRef,
 				"root_source": r.RootSource, "root_file": r.RootFile, "root_line": r.RootLine,
 				"evidence_path": r.ExpectedFile, "evidence_marker_line": r.MarkerLine})
 		}
 
-		// A root with no file_ref must be one the Service built itself (slurm_info), not one
-		// cited from a log this server sent; any other ref must point at the manifest's file.
-		if (r.RootRef == "no_file_ref" && (r.RootSource == "applog" || r.RootSource == "syslog")) ||
-			r.RootRef == "other_file" || r.RootMatch == "different" || r.MarkerLine == 0 {
+		// The root's cited line holds evidence_marker; or the job is one of otherRootLines and
+		// the line holds the text named there; or the job is one of the four whose root the
+		// Service built from slurm_info, with no file_ref. Anything else fails.
+		refOK := false
+
+		switch r.RootRef {
+		case "marker_in_line", "named_other_line":
+			refOK = r.RootSource == "applog" || r.RootSource == "syslog"
+		case "no_file_ref":
+			refOK = r.RootSource == "slurm_info" && slices.Contains(noRefRoots, job.ID)
+		}
+
+		if !refOK || r.RootMatch == "different" || r.MarkerLine == 0 ||
+			(r.RootMatch == "manifest_is_prefix") != (job.RootCauseSymptom == "XID-31") ||
+			(slices.Contains(noRefRoots, job.ID) && r.RootRef != "no_file_ref") {
 			fileMismatch = append(fileMismatch, job.ID)
 		}
 
@@ -508,26 +575,30 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 			notDeleted = append(notDeleted, job.ID+": "+r.Session)
 		}
 
-		// Every difference from the manifest needs a reason this server states in the result:
-		// the node is only in the tenant-written marker (log_text_node_hints), or the Service
-		// named a node outside the job, which is dropped with node_outside_job.
-		if !slices.Equal(union(job.ResponsibleNodes, nil), union(r.ResponsibleNodes, nil)) {
-			reason := "unexplained"
+		// Responsible nodes equal the manifest's, except for the six jobs named above, each
+		// pinned to what owner decision 4 or node_outside_job gives.
+		manifestNodes := union(job.ResponsibleNodes, nil)
+		nodesOK, reason := slices.Equal(manifestNodes, union(r.ResponsibleNodes, nil)), ""
 
-			switch {
-			case slices.Equal(union(job.ResponsibleNodes, nil), union(r.ResponsibleNodes, r.LogTextNodeHints)):
-				reason = "only_in_log_text_node_hints"
-			case slices.Contains(r.Caveats, "node_outside_job"):
-				reason = "service_named_a_node_outside_the_job"
-			}
+		switch {
+		case slices.Contains(onlyInHints, job.ID):
+			reason = "only_in_log_text_node_hints"
+			nodesOK = len(manifestNodes) > 0 && len(r.ResponsibleNodes) == 0 &&
+				slices.Equal(manifestNodes, union(r.LogTextNodeHints, nil))
+		case slices.Contains(outsideJob, job.ID):
+			reason = "service_named_a_node_outside_the_job"
+			nodesOK = len(manifestNodes) > 0 && len(r.ResponsibleNodes) == 0 && len(r.LogTextNodeHints) == 0 &&
+				slices.Contains(r.Caveats, "node_outside_job")
+		}
 
-			if reason == "unexplained" {
-				unexplainedNodes = append(unexplainedNodes, job.ID)
-			}
+		if !nodesOK {
+			nodeMismatches = append(nodeMismatches, job.ID)
+		}
 
+		if reason != "" || !nodesOK {
 			nodeDifferences = append(nodeDifferences, map[string]any{
 				"job": job.ID, "manifest": job.ResponsibleNodes, "responsible_nodes": r.ResponsibleNodes,
-				"log_text_node_hints": r.LogTextNodeHints, "reason": reason,
+				"log_text_node_hints": r.LogTextNodeHints, "reason": reason, "as_pinned": nodesOK,
 			})
 		}
 
@@ -537,11 +608,12 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 		}
 	}
 
-	assert.Empty(t, fileMismatch, "root symptom and root file_ref agree with the manifest, or are explained")
+	assert.Empty(t, fileMismatch, "root symptom and root file_ref agree with the manifest, or are the named exceptions")
+	assert.Equal(t, map[string]int{"equal": 100, "manifest_is_prefix": 18}, rootMatches, "root symptoms")
 	assert.Empty(t, notComplete, "evidence complete")
 	assert.Empty(t, notDeleted, "every session deleted")
 	assert.Empty(t, offender, "workload-0101 to workload-0120 all name node-0101")
-	assert.Empty(t, unexplainedNodes, "responsible nodes differ from the manifest with no stated reason")
+	assert.Empty(t, nodeMismatches, "responsible nodes equal the manifest's, or the pinned decision-4 and node_outside_job values")
 
 	ours["root_symptom_matches"] = rootMatches
 	ours["root_symptom_not_equal"] = rootNotEqual
@@ -552,9 +624,12 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 	ours["sessions_not_deleted"] = notDeleted
 	ours["repeat_offender_missing"] = offender
 	ours["responsible_node_differences_from_manifest"] = nodeDifferences
-	ours["responsible_node_differences_unexplained"] = unexplainedNodes
+	ours["responsible_node_mismatches"] = nodeMismatches
 
 	// Leak proof: every session this run opened was deleted, seen from the Service's side.
+	// The counters are read before the test's own DELETEs below, so a session the server
+	// left behind shows in both checks, each on its own.
+	after := readMetrics(t)
 	lines := audits(t, stderr.String())
 	ok := 0
 	stillThere := []string{}
@@ -571,7 +646,6 @@ func TestCorpusAgainstUpstreamsOracle(t *testing.T) {
 		}
 	}
 
-	after := readMetrics(t)
 	sent := 0
 
 	for _, a := range lines {

@@ -112,9 +112,11 @@ lab-corpus-verify:
 	lab/corpus/verify.sh
 
 # The e2e suite and the evals: the built binary over stdio against the running lab Service
-# (make lab-up), one test at a time. LAB_CONTAINER lets the suite read the Service's log.
-RESULTS_LABEL ?= build-machine-arm64
-E2E_ENV = E2E_BINARY=$(CURDIR)/$(BINARY) LAB_PORT=$${LAB_PORT:-18000} \
+# (make lab-up), one test at a time. LAB_CONTAINER lets the suite read the Service's log and
+# share its network namespace; RESULTS_LABEL names the results directory and the machine
+# label in every result file.
+RESULTS_LABEL ?= build-machine-$(shell $(GO) env GOARCH)
+E2E_ENV = E2E_BINARY=$(CURDIR)/$(BINARY) LAB_PORT=$${LAB_PORT:-18000} RESULTS_LABEL=$(RESULTS_LABEL) \
 	LAB_CONTAINER=$$(. lab/service/pin.env && echo $$LAB_CONTAINER) LAB_IMAGE=$$(. lab/service/pin.env && echo $$LAB_IMAGE)
 
 e2e: build

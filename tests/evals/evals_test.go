@@ -31,6 +31,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -108,13 +110,46 @@ func TestEvaluationAnswers(t *testing.T) {
 	// E2E_RESULTS keeps what the solvers found: the answers worked out through the binary.
 	if directory := os.Getenv("E2E_RESULTS"); directory != "" && !t.Failed() {
 		encoded, err := json.MarshalIndent(map[string]any{
-			"machine": "build machine (arm64)", "case": "evals", "recorded": time.Now().UTC().Format(time.RFC3339),
+			"machine": machineLabel(), "case": "evals", "recorded": time.Now().UTC().Format(time.RFC3339),
 			"claim": "Each answer in docs/evals/evals.xml worked out with the tools through the binary against the " +
 				"real Service (tool_calls counts retries after an interval refusal). A script solved them, not a model.",
 			"questions": results,
 		}, "", "  ")
 		require.NoError(t, err)
+		leakFree(t, string(encoded))
 		require.NoError(t, os.WriteFile(filepath.Join(directory, "evals.json"), append(encoded, '\n'), 0o644))
+	}
+}
+
+// machineLabel is the label written into the result file: RESULTS_LABEL (make evals passes
+// it), or the build machine and its architecture.
+func machineLabel() string {
+	if label := os.Getenv("RESULTS_LABEL"); label != "" {
+		return label
+	}
+
+	return "build machine (" + runtime.GOARCH + ")"
+}
+
+// leakFree fails when the host name or the user name (each as a whole word, whatever its
+// length), a temporary path or the home path is in text.
+func leakFree(t *testing.T, text string) {
+	t.Helper()
+
+	host, err := os.Hostname()
+	require.NoError(t, err)
+	require.NotEmpty(t, host)
+	require.NotRegexp(t, `(?i)(^|[^A-Za-z0-9])`+regexp.QuoteMeta(host)+`($|[^A-Za-z0-9])`, text,
+		"the host name must not appear in results")
+	require.NotContains(t, text, os.TempDir(), "no temporary path may appear in results")
+
+	if home, err := os.UserHomeDir(); err == nil {
+		require.NotContains(t, text, home, "no home path may appear in results")
+	}
+
+	if name := os.Getenv("USER"); name != "" {
+		require.NotRegexp(t, `(^|[^A-Za-z0-9])`+regexp.QuoteMeta(name)+`($|[^A-Za-z0-9])`, text,
+			"the user name must not appear in results")
 	}
 }
 
