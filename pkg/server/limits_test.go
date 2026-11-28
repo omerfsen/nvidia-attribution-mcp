@@ -42,9 +42,19 @@ func longFile(i int) string { return fmt.Sprintf("f%03d", i) + strings.Repeat("y
 func contextsWith(t *testing.T, nodes []string) string {
 	t.Helper()
 
+	return contextsWithRow(t, nodes, nil)
+}
+
+// contextsWithRow is contextsWith with more fields in the row.
+func contextsWithRow(t *testing.T, nodes []string, extra map[string]any) string {
+	t.Helper()
+
 	row := map[string]any{
 		"id": longJob, "start_time": "2026-08-06T18:00:00+00:00", "end_time": "2026-08-06T19:00:00+00:00",
 		"nodes": nodes, "gpus_per_node": 8, "state": "FAILED", "scheduler": "slurm",
+	}
+	for key, value := range extra {
+		row[key] = value
 	}
 
 	encoded, err := json.Marshal([]any{row})
@@ -114,6 +124,129 @@ func TestDescribeAtTheServersLimitsFitsTheCap(t *testing.T) {
 	assert.False(t, whole.Nodes[0].FilesTruncated)
 	assert.Len(t, whole.Nodes[0].Files, 3)
 	assert.Equal(t, 3, whole.Nodes[0].FilesTotal)
+}
+
+// describe_job with every skip reason in every directory and the most warnings at the
+// longest resource: 64 long-named nodes, each with a bad name, a compressed file, an empty
+// file, a directory, a symlink, one file past the 64 read, and files past the job cap. No
+// file list at all fits, so the warnings are cut too, ending with the mark; the counts stay
+// exact and the result fits 64 KiB.
+func TestDescribeWithEverySkipFitsTheCap(t *testing.T) {
+	nodes := make([]string, 64)
+	for i := range nodes {
+		nodes[i] = longNode(i)
+	}
+
+	label := strings.Repeat("w", 32)
+	h := start(t, setup{files: map[string]string{logroot.ContextsFile: contextsWithRow(t, nodes, map[string]any{
+		"attempt_id": strings.Repeat("a", 32), "failed_node": nodes[63], "workload_type": label,
+		"workload_framework": label, "timezone": "America/Argentina/Buenos_Aires", "time_limit": logroot.MaxTimeLimit,
+		"gpu_count": 512, "cancelled_by": strings.Repeat("c", 64),
+	})}})
+
+	// Eight sparse 8 MiB files reach the 64 MiB job cap, so every syslog file is job_cap.
+	applog := mkdirs(t, h.dir, filepath.Join("applog", longJob))
+	for i := range 8 {
+		f, err := os.Create(filepath.Join(applog, fmt.Sprintf("a%d.log", i)))
+		require.NoError(t, err)
+		require.NoError(t, f.Truncate(8<<20))
+		require.NoError(t, f.Close())
+	}
+
+	reasons := []string{
+		logroot.KindBadName, logroot.KindCompressed, logroot.KindEmpty, logroot.KindJobCap,
+		logroot.KindNotRegular, logroot.KindSymlink, logroot.KindTooManyFiles,
+	}
+
+	for _, node := range nodes {
+		dir := mkdirs(t, h.dir, filepath.Join("syslog", longJob, node))
+		files := filesNamed(65)
+
+		files["bad\x01name"] = "x\n"
+		files["0"+longFile(201)[1:]] = "" // sorts first, so it is among the 64 read
+
+		// Several of each kind at the longest names, so the warnings shown are long ones.
+		for i := range 3 {
+			files[longFile(210 + i)[:125]+".gz"] = "x\n"
+			require.NoError(t, os.Symlink("x", filepath.Join(dir, longFile(220+i))))
+			mkdirs(t, h.dir, filepath.Join("syslog", longJob, node, longFile(230+i)))
+		}
+
+		writeFiles(t, dir, files)
+	}
+
+	result := h.call(t, "attribution_describe_job", map[string]any{"job": longJob})
+	out := structured[DescribeOutput](t, result)
+
+	t.Logf("result with every skip: %d bytes, %d warnings shown", len(raw(t, result)), len(out.Warnings))
+	assert.LessOrEqual(t, len(raw(t, result)), output.MaxResultBytes)
+	assert.True(t, out.FilesTruncated)
+	assert.True(t, out.Partial)
+	require.Len(t, out.Nodes, 64)
+
+	for _, node := range out.Nodes {
+		var got []string
+		for _, item := range node.Skipped {
+			got = append(got, item.Reason)
+		}
+
+		assert.Equal(t, reasons, got, "every reason is counted in every directory")
+		assert.Empty(t, node.Files, "no file list fits beside these")
+	}
+
+	require.NotEmpty(t, out.Warnings)
+	assert.Less(t, len(out.Warnings), maxWarningsShown+1, "the warnings were cut to fit")
+	assert.Equal(t, logroot.KindWarningsTruncated, out.Warnings[len(out.Warnings)-1].Kind, "a cut ends with the mark")
+	assert.Greater(t, out.WarningsTotal, logroot.MaxWarnings, "the total counts the warnings left out")
+	assert.Equal(t, 8, out.Totals.FilesToSend)
+	assert.Equal(t, 64*63, out.Totals.OverJobCap, "totals stay exact: 63 non-empty files of the 64 read, per node")
+}
+
+// The floor fitDescribe can always reach: no files and no warnings but the mark, with every
+// other field at its cap and longest value, and all nine skip reasons in every directory at
+// the largest counts. It fits with room to spare.
+func TestDescribeFloorFitsWithRoom(t *testing.T) {
+	node, timeLimit, gpus, failed := longNode(0), int64(logroot.MaxTimeLimit), int64(1<<62), longNode(1)
+	all := []logroot.ReasonCount{}
+
+	for _, kind := range []string{
+		logroot.KindBadName, logroot.KindChanged, logroot.KindCompressed, logroot.KindEmpty, logroot.KindJobCap,
+		logroot.KindNotRegular, logroot.KindReadError, logroot.KindSymlink, logroot.KindTooManyFiles,
+	} {
+		all = append(all, logroot.ReasonCount{Reason: kind, Count: 1 << 62})
+	}
+
+	label := strings.Repeat("l", 32)
+	when := "2026-08-06T18:39:00.123456789+05:45"
+	out := &DescribeOutput{
+		Applog: DirFiles{Files: []FileInfo{}, Skipped: all, FilesTotal: 64, Present: true, FilesTruncated: true},
+		Job: JobDetail{
+			TimeLimit: &timeLimit, GPUCount: &gpus, FailedNode: &failed,
+			JobSummary: JobSummary{
+				CachedVerdict: &CachedVerdict{TerminalState: "expected_failure", SubDomain: "system_software", AgeSeconds: 1 << 30, Partial: true},
+				Job:           longJob, JobID: longJob, AttemptID: strings.Repeat("a", 32), State: strings.Repeat("S", 32),
+				StartTime: when, EndTime: when, Timezone: strings.Repeat("Z", 64), NodeCount: logroot.MaxNodes,
+				GPUsPerNode: logroot.MaxGPUsPerNode, Applog: ApplogGlance{Files: 64, Bytes: 1 << 62},
+				Syslog: SyslogGlance{NodeDirsPresent: logroot.MaxNodes, NodeDirsMissing: logroot.MaxNodes},
+			},
+			TimezoneSource: "derived", Scheduler: "omitted", SchedulerName: "kueue", WorkloadType: label,
+			WorkloadFramework: label, GPUsPerNodeSource: "setting", CancelledByPresent: true,
+		},
+		PredictedEvidence: "workload_and_host_logs", Partial: true, FilesTruncated: true,
+		Warnings: []logroot.Warning{{Resource: "applog+syslog", Kind: logroot.KindWarningsTruncated}},
+		Totals:   Totals{BytesToSend: 1 << 62, FilesToSend: 1 << 30, OverJobCap: 1 << 30},
+		NodePage: logroot.MaxNodes / nodesPerPage, NodePages: logroot.MaxNodes / nodesPerPage, WarningsTotal: 1 << 30,
+	}
+
+	for i := range nodesPerPage {
+		out.Nodes = append(out.Nodes, NodeFiles{
+			Name: node, Dir: "present", Files: []FileInfo{}, Skipped: all, Index: logroot.MaxNodes - 1 - i,
+			FilesTotal: 64, FilesTruncated: true,
+		})
+	}
+
+	t.Logf("describe floor at its caps: %d bytes", size(out))
+	assert.Less(t, size(out), output.MaxResultBytes-8<<10, "at least 8 KiB of room")
 }
 
 func filesNamed(n int) map[string]string {
@@ -339,4 +472,79 @@ func TestNeverTrimmedPartFitsWithRoom(t *testing.T) {
 
 	fitDiagnosis(out)
 	assert.False(t, out.PairsCut || out.HintsCut || out.ResponsibleCut, "nothing never-trimmed was cut")
+}
+
+// attribution_explain_failure fits 16 KiB for every entry of the pinned catalog. The handler
+// is called directly: the call rate limit would refuse a loop over the tool.
+func TestExplainFailureFitsItsCapForEveryEntry(t *testing.T) {
+	h := start(t, setup{noService: true})
+	largest, largestID := 0, ""
+
+	for _, entry := range catalog.Entries() {
+		_, out, err := h.server.handleExplainFailure(t.Context(), nil, ExplainFailureInput{FailureID: entry.ID})
+		require.NoError(t, err, entry.ID)
+
+		n := size(out)
+		assert.LessOrEqual(t, n, output.MaxCatalogResultBytes, entry.ID)
+
+		if n > largest {
+			largest, largestID = n, entry.ID
+		}
+	}
+
+	t.Logf("largest explain_failure result: %d bytes (%s) of %d entries", largest, largestID, len(catalog.Entries()))
+}
+
+// get_symptom_chain at its longest text: 50 decision nodes on a page, each with a symptom,
+// rule and reason that JSON writes at six bytes a character, and a 253-byte node name. The
+// page is cut from its end to fit 64 KiB and says so.
+func TestChainPageAtItsLongestFitsTheCap(t *testing.T) {
+	nodes := []string{longNode(0), longNode(1)}
+	long := strings.Repeat("<&", 200)
+
+	graphNodes, edges := []any{}, []any{}
+	for i := range chainPerPage {
+		graphNodes = append(graphNodes, map[string]any{
+			"node_id": fmt.Sprintf("n%d", i), "node_type": "EXTRACTION", "symptom": fmt.Sprintf("%s%03d", long, i),
+			"rule_name": long, "action": "CREATED", "reason": long, "hostname": nodes[i%2],
+			"timestamp": "2026-08-06T18:39:00.123456789Z",
+		})
+
+		if i > 0 {
+			edges = append(edges, map[string]any{
+				"parent_id": fmt.Sprintf("n%d", i-1), "child_id": fmt.Sprintf("n%d", i), "edge_type": "x",
+			})
+		}
+	}
+
+	body, err := json.Marshal(map[string]any{
+		"model_type": "AttributionResponseV2",
+		"verdict": map[string]any{
+			"attribution_outcome": "Fail InfraHW", "terminal_states": []string{"Fail"}, "failure_domains": []string{},
+			"cancellation_actors": []string{}, "uncertainty_type": nil,
+			"decision_graph": map[string]any{"nodes": graphNodes, "edges": edges},
+		},
+		"symptoms": map[string]any{}, "observation_context": []int{},
+	})
+	require.NoError(t, err)
+
+	h := start(t, setup{
+		files:  map[string]string{logroot.ContextsFile: contextsWith(t, nodes)},
+		script: serviceScript{Attribution: reply{Body: body}},
+	})
+	writeFiles(t, mkdirs(t, h.dir, filepath.Join("applog", longJob)), map[string]string{"a.log": "x\n"})
+
+	diagnosed := h.call(t, diagnoseToolName, map[string]any{"job": longJob})
+	require.False(t, diagnosed.IsError, text(diagnosed))
+
+	result := h.call(t, "attribution_get_symptom_chain", map[string]any{"job": longJob})
+	out := structured[ChainOutput](t, result)
+
+	t.Logf("chain page at its longest: %d bytes, %d of %d nodes", len(raw(t, result)), len(out.Nodes), out.NodesTotal)
+	assert.LessOrEqual(t, len(raw(t, result)), output.MaxResultBytes)
+	assert.Equal(t, chainPerPage, out.NodesTotal)
+	assert.Less(t, len(out.Nodes), chainPerPage, "the page was cut to fit")
+	assert.NotEmpty(t, out.Nodes, "it keeps what fits, not none")
+	assert.True(t, out.Truncated)
+	assert.Equal(t, 0, out.Nodes[0].Index, "the cut is from the end of the page")
 }

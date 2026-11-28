@@ -353,12 +353,12 @@ type DescribeOutput struct {
 	Applog            DirFiles          `json:"applog_dir"`
 	PredictedEvidence string            `json:"predicted_evidence" jsonschema:"no_logs, workload_logs_only, host_logs_only or workload_and_host_logs, from the files that would be sent"`
 	Nodes             []NodeFiles       `json:"node_dirs" jsonschema:"each job node's syslog directory, at most 64 per page"`
-	Warnings          []logroot.Warning `json:"warnings" jsonschema:"what was skipped or could not be read, by resource and kind; at most 50"`
+	Warnings          []logroot.Warning `json:"warnings" jsonschema:"what was skipped or could not be read, by resource and kind: at most 50, then a warnings_truncated mark when more were left out (fewer when the result was cut to 64 KiB)"`
 	Job               JobDetail         `json:"row" jsonschema:"the job's contexts.json row as this server reads it"`
 	Totals            Totals            `json:"totals"`
 	NodePage          int               `json:"node_page"`
 	NodePages         int               `json:"node_pages"`
-	WarningsTotal     int               `json:"warnings_total"`
+	WarningsTotal     int               `json:"warnings_total" jsonschema:"every warning, those left out included; the mark is not counted"`
 	Partial           bool              `json:"partial" jsonschema:"something was skipped or could not be listed; see warnings. Files are only stat-ed, so one that cannot be read still shows here and attribution_diagnose_job then reports read_error"`
 	FilesTruncated    bool              `json:"files_truncated" jsonschema:"to fit 64 KiB, every directory lists at most the same number of files; each says files_total and files_truncated. totals stay exact"`
 }
@@ -396,6 +396,18 @@ func counts(skipped map[string]int) []logroot.ReasonCount {
 	sort.Slice(out, func(i, j int) bool { return out[i].Reason < out[j].Reason })
 
 	return out
+}
+
+// warningsTotal counts every warning of an inventory, those past its bound included.
+func warningsTotal(inv *logroot.Inventory) int {
+	total := inv.WarningsDropped
+	for _, w := range inv.Warnings {
+		if w.Kind != logroot.KindWarningsTruncated {
+			total++
+		}
+	}
+
+	return total
 }
 
 // capWarnings keeps at most maxWarningsShown warnings and says when it cut.
@@ -447,7 +459,7 @@ func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in
 		},
 		Nodes: []NodeFiles{}, NodePage: in.NodePage, NodePages: pages(len(inv.Nodes), nodesPerPage),
 		Totals:   Totals{FilesToSend: inv.FilesToSend, BytesToSend: inv.BytesToSend, OverJobCap: inv.OverJobCap},
-		Warnings: capWarnings(inv.Warnings), WarningsTotal: len(inv.Warnings),
+		Warnings: capWarnings(inv.Warnings), WarningsTotal: warningsTotal(inv),
 	}
 
 	// The job summary's glance would read the same directories again; take it from here.
@@ -505,9 +517,13 @@ func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in
 	return nil, out, nil
 }
 
-// fitDescribe cuts every directory's file list to the same largest length that lets the
-// result fit 64 KiB. With no files listed it always fits: 64 nodes and 51 warnings at their
-// longest names are well under, which a test checks.
+// fitDescribe makes the result fit 64 KiB. It first cuts every directory's file list to the
+// same largest length that fits. When even no files at all do not fit (64 long-named nodes,
+// every skip reason in every directory and 50 warnings at the longest resource), it then
+// keeps the most warnings that fit, ending them with the warnings_truncated mark. With no
+// files and no warnings the result fits with room at every cap the server has: the counts
+// per directory are at most nine reasons, and TestDescribeFloorFitsWithRoom checks that
+// floor at its caps and longest names.
 func fitDescribe(out *DescribeOutput) {
 	if size(out) <= output.MaxResultBytes {
 		return
@@ -527,16 +543,46 @@ func fitDescribe(out *DescribeOutput) {
 		}
 	}
 
-	low, high := 0, logroot.MaxFilesPerDir
+	keep(largestFitting(logroot.MaxFilesPerDir, func(n int) bool {
+		keep(n)
+		return size(out) <= output.MaxResultBytes
+	}))
+	out.FilesTruncated = true
+
+	if size(out) <= output.MaxResultBytes {
+		return
+	}
+
+	warnings, marked := out.Warnings, false
+	if n := len(warnings); n > 0 && warnings[n-1].Kind == logroot.KindWarningsTruncated {
+		warnings, marked = warnings[:n-1], true
+	}
+
+	keepWarnings := func(n int) {
+		out.Warnings = append([]logroot.Warning{}, warnings[:n]...)
+		if marked || n < len(warnings) {
+			out.Warnings = append(out.Warnings, logroot.Warning{Resource: "applog+syslog", Kind: logroot.KindWarningsTruncated})
+		}
+	}
+
+	keepWarnings(largestFitting(len(warnings), func(n int) bool {
+		keepWarnings(n)
+		return size(out) <= output.MaxResultBytes
+	}))
+}
+
+// largestFitting is the largest n in [0, high] for which fits holds, given that it holds for
+// every n below one it holds for. It returns 0 when none fits.
+func largestFitting(high int, fits func(n int) bool) int {
+	low := 0
 	for low < high {
 		mid := (low + high + 1) / 2
-		if keep(mid); size(out) <= output.MaxResultBytes {
+		if fits(mid) {
 			low = mid
 		} else {
 			high = mid - 1
 		}
 	}
 
-	keep(low)
-	out.FilesTruncated = true
+	return low
 }

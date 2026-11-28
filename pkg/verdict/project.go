@@ -29,7 +29,7 @@ import (
 // real-Service e2e marker check is where it is pinned.
 const PosBase = 1
 
-// The caveats, fixed strings (design B6).
+// The caveats, fixed strings.
 const (
 	CaveatPassWithoutEvidence     = "pass_without_evidence"
 	CaveatBlameFromWorkloadLogs   = "blame_from_workload_logs_only"
@@ -149,6 +149,10 @@ type Warning struct {
 	Kind     string `json:"kind"`
 }
 
+// KindWarningsTruncated is logroot.KindWarningsTruncated, the mark that ends a cut warning
+// list; a test checks the two agree.
+const KindWarningsTruncated = "warnings_truncated"
+
 // Input is what this server knows besides the Service's reply.
 type Input struct {
 	Lines        map[LineKey]Line
@@ -157,7 +161,9 @@ type Input struct {
 	Sources      []SourceReport
 	Observations []Observation
 	Warnings     []Warning
-	VersionSkew  bool
+	// WarningsDropped counts warnings left out of Warnings past the inventory's bound.
+	WarningsDropped int
+	VersionSkew     bool
 	// GraphUnavailable: the verdict was fetched again without the decision graph.
 	GraphUnavailable bool
 }
@@ -231,6 +237,8 @@ type Evidence struct {
 	Basis    string
 	Sources  []SourceEvidence
 	Warnings []Warning
+	// Total counts every warning, those left out of Warnings and its marker aside.
+	Total int
 }
 
 // GraphNodeView is one decision node. ID is the Service's, for edges only; it is never shown.
@@ -392,7 +400,7 @@ func Project(resp *Response, in *Input) *View {
 	p.pairs(resp)
 	p.evidence(resp)
 	p.graph(resp)
-	p.passAndBlameCaveats()
+	p.passAndBlameCaveats(resp)
 
 	return p.view
 }
@@ -788,6 +796,13 @@ func (p *projector) evidence(resp *Response) {
 		ev.Status = StatusPartial
 	}
 
+	ev.Total = p.in.WarningsDropped
+	for _, w := range ev.Warnings {
+		if w.Kind != KindWarningsTruncated {
+			ev.Total++
+		}
+	}
+
 	ev.Basis = p.basis(resp, accepted)
 	p.view.Evidence = ev
 }
@@ -835,17 +850,7 @@ func (p *projector) basis(resp *Response, accepted int64) string {
 		responsible[node] = true
 	}
 
-	// Only a syslog observation this server delivered counts as host evidence: a Service
-	// that cites one it never got is not taken at its word.
-	delivered := map[int64]bool{}
-
-	for _, o := range p.in.Observations {
-		if o.ID != nil && o.State == ObservationDelivered && o.Source == "syslog" {
-			delivered[*o.ID] = true
-		}
-	}
-
-	host := func(source Source) bool { return source.Source == "syslog" && delivered[source.ObservationID] }
+	host := p.hostEvidence()
 
 	rootName := ""
 	if resp.Root != nil {
@@ -875,23 +880,44 @@ func (p *projector) basis(resp *Response, accepted int64) string {
 	return BasisWorkloadLogs
 }
 
-func (p *projector) passAndBlameCaveats() {
+// hostEvidence reports whether a source cites a syslog observation this server delivered.
+// Only those count as host evidence: a Service that cites one it never got is not taken at
+// its word.
+func (p *projector) hostEvidence() func(Source) bool {
+	delivered := map[int64]bool{}
+
+	for _, o := range p.in.Observations {
+		if o.ID != nil && o.State == ObservationDelivered && o.Source == "syslog" {
+			delivered[*o.ID] = true
+		}
+	}
+
+	return func(source Source) bool { return source.Source == "syslog" && delivered[source.ObservationID] }
+}
+
+func (p *projector) passAndBlameCaveats(resp *Response) {
 	v := p.view
 	if v.TerminalState == "pass" && (v.Evidence.Basis == BasisSchedulerOnly || v.Evidence.Status != StatusComplete) {
 		v.AddCaveat(CaveatPassWithoutEvidence)
 	}
 
-	// A responsible node that no bad syslog site names rests on workload logs alone.
+	// A responsible node that no bad site on a delivered syslog observation names rests on
+	// workload logs alone: the same check evidence.basis uses.
 	hostBlamed := map[string]bool{}
+	host := p.hostEvidence()
 
-	for _, symptom := range v.Symptoms {
+	for _, symptom := range resp.Symptoms {
 		if pairOnly(symptom.Name) {
 			continue
 		}
 
 		for _, site := range symptom.Sites {
-			if site.Status == "bad" && site.Kind == "node" && site.Source == "syslog" && site.Node != nil {
-				hostBlamed[*site.Node] = true
+			if site.Status != "bad" || site.Type != SiteNode || !host(site.Source) {
+				continue
+			}
+
+			if node, ok := p.jobNode(site.Node); ok && node != nil {
+				hostBlamed[*node] = true
 			}
 		}
 	}
@@ -936,6 +962,7 @@ func (p *projector) graph(resp *Response) {
 
 	g := &GraphView{StageCounts: map[string]int{}, Nodes: []GraphNodeView{}, Edges: []EdgeView{}, Path: []int{}}
 	index := map[string]int{}
+	sites := indexSites(resp)
 
 	for i, node := range resp.Graph.Nodes {
 		if _, dup := index[node.ID]; !dup {
@@ -958,7 +985,7 @@ func (p *projector) graph(resp *Response) {
 		g.StageCounts[kind]++
 		g.Nodes = append(g.Nodes, GraphNodeView{
 			Index: i, ID: node.ID, Type: kind, Action: action, Symptom: node.Symptom, Rule: node.Rule,
-			Node: host, Time: normalTime(node.Timestamp), Reason: node.Reason, FileRef: p.graphRef(resp, node),
+			Node: host, Time: normalTime(node.Timestamp), Reason: node.Reason, FileRef: p.graphRef(sites, node),
 		})
 	}
 
@@ -982,42 +1009,59 @@ func (p *projector) graph(resp *Response) {
 	p.view.Graph = g
 }
 
+// siteKey is what a decision node and a site must share: symptom, position and source.
+type siteKey struct {
+	symptom string
+	source  string
+	pos     int64
+}
+
+// indexSites groups every site that has a position by siteKey, so each decision node looks
+// up its candidates instead of walking every site: the time stays linear in the reply.
+func indexSites(resp *Response) map[siteKey][]Site {
+	out := map[siteKey][]Site{}
+
+	for _, symptom := range resp.Symptoms {
+		for _, site := range symptom.Sites {
+			if site.Source.Pos != nil {
+				key := siteKey{symptom: symptom.Name, source: site.Source.Source, pos: *site.Source.Pos}
+				out[key] = append(out[key], site)
+			}
+		}
+	}
+
+	return out
+}
+
 // graphRef finds the site a decision node stands for: same symptom, rule, source and
 // position, and the same node when the decision node names one. Only one distinct match
 // counts; otherwise the node gets no file_ref.
-func (p *projector) graphRef(resp *Response, node GraphNode) *FileRef {
+func (p *projector) graphRef(sites map[siteKey][]Site, node GraphNode) *FileRef {
 	if node.LineNum == nil || node.ObsSource == nil {
 		return nil
 	}
 
 	var found *FileRef
 
-	for _, symptom := range resp.Symptoms {
-		if symptom.Name != node.Symptom {
+	for _, site := range sites[siteKey{symptom: node.Symptom, source: *node.ObsSource, pos: *node.LineNum}] {
+		if !sameRule(site.Source.Rule, node.Rule) {
 			continue
 		}
 
-		for _, site := range symptom.Sites {
-			s := site.Source
-			if s.Pos == nil || *s.Pos != *node.LineNum || s.Source != *node.ObsSource || !sameRule(s.Rule, node.Rule) {
-				continue
-			}
-
-			if node.Hostname != nil && (site.Node == nil || !strings.EqualFold(*site.Node, *node.Hostname)) {
-				continue
-			}
-
-			ref := p.quietRef(s)
-			if ref == nil {
-				continue
-			}
-
-			if found != nil && !sameRef(found, ref) {
-				return nil
-			}
-
-			found = ref
+		if node.Hostname != nil && (site.Node == nil || !strings.EqualFold(*site.Node, *node.Hostname)) {
+			continue
 		}
+
+		ref := p.quietRef(site.Source)
+		if ref == nil {
+			continue
+		}
+
+		if found != nil && !sameRef(found, ref) {
+			return nil
+		}
+
+		found = ref
 	}
 
 	return found

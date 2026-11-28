@@ -21,7 +21,7 @@ import (
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
 )
 
-// Cache limits (design B6).
+// Cache limits.
 const (
 	CacheTTL          = 30 * time.Minute
 	MaxCachedViewSize = 8 << 20

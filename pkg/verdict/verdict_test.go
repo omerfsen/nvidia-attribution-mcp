@@ -17,10 +17,12 @@ package verdict
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -327,9 +329,14 @@ func TestRootNodeIsOneNodeOrNull(t *testing.T) {
 	assert.Nil(t, demoted.Root.Node, "a demoted site is not blame")
 }
 
-// blame_from_workload_logs_only: a responsible node that no bad syslog site names.
+// blame_from_workload_logs_only: a responsible node that no bad site on a delivered syslog
+// observation names.
 func TestBlameFromWorkloadLogsIsFlagged(t *testing.T) {
-	in := &Input{JobNodes: []string{"node-a", "node-b"}}
+	one, two := int64(1), int64(2)
+	in := &Input{JobNodes: []string{"node-a", "node-b"}, Observations: []Observation{
+		{ID: &one, State: ObservationDelivered, Source: "applog", NodeIndex: -1},
+		{ID: &two, State: ObservationDelivered, Source: "syslog", Node: "node-a"},
+	}}
 
 	applog := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "applog", 1, 1, "l")+`]`, in)
 	assert.Equal(t, []string{"node-a"}, applog.ResponsibleNodes)
@@ -342,6 +349,11 @@ func TestBlameFromWorkloadLogsIsFlagged(t *testing.T) {
 	other := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "applog", 1, 1, "l")+`,`+
 		site("NodeSource", "node-b", "bad", "syslog", 2, 1, "l")+`]`, in)
 	assert.Contains(t, other.Caveats, CaveatBlameFromWorkloadLogs, "the host log names another node")
+
+	undelivered := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "applog", 1, 1, "l")+`,`+
+		site("NodeSource", "node-a", "bad", "syslog", 3, 1, "l")+`]`, in)
+	assert.Contains(t, undelivered.Caveats, CaveatBlameFromWorkloadLogs,
+		"a syslog site citing an observation this server never sent is not host evidence")
 }
 
 // Host-log basis needs a syslog observation this server delivered.
@@ -352,7 +364,7 @@ func TestHostBasisNeedsADeliveredSyslogObservation(t *testing.T) {
 		Sources: []SourceReport{{Source: "applog"}, {Source: "syslog"}},
 		Observations: []Observation{
 			{ID: &one, State: ObservationDelivered, Source: "applog", Accepted: 1},
-			{ID: &two, State: ObservationDelivered, Source: "syslog", Node: "node-a", Accepted: 1},
+			{ID: &two, State: ObservationDelivered, Source: "syslog", Node: "node-a"},
 		},
 	}
 
@@ -399,4 +411,49 @@ func TestALongPathIsCutAndSaysSo(t *testing.T) {
 	assert.Equal(t, 64, long.Graph.Path[63], "the outcome end is kept")
 	assert.Equal(t, "UNKNOWN", long.Graph.Nodes[0].Action, "an action outside the enum shows as UNKNOWN")
 	assert.Equal(t, 65, long.Graph.StageCounts["EXTRACTION"]+long.Graph.StageCounts["OUTCOME"])
+}
+
+// The projection stays linear in the reply: 20,000 sites and 20,000 decision nodes that all
+// share one symptom took 3 s on the build machine when each node walked every site, and
+// take tens of milliseconds with the sites indexed. The bound leaves a wide margin.
+func TestProjectionStaysLinear(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a 7 MiB reply")
+	}
+
+	const n = 20000
+
+	sites, nodes, edges := []string{}, []string{}, []string{}
+
+	for i := range n {
+		sites = append(sites, fmt.Sprintf(`{"type":"NodeSource","node":"node-a","status":"bad","source":`+
+			`{"observation_id":2,"source":"syslog","pos":%d,"line":"l","rule":"r","time":null}}`, i))
+		nodes = append(nodes, fmt.Sprintf(`{"node_id":"n%d","node_type":"EXTRACTION","symptom":"X","rule_name":"r",`+
+			`"action":"CREATED","line_num":%d,"obs_source":"syslog","hostname":"node-a"}`, i, i))
+
+		if i > 0 {
+			edges = append(edges, fmt.Sprintf(`{"parent_id":"n%d","child_id":"n%d","edge_type":"x"}`, i-1, i))
+		}
+	}
+
+	body := `{"model_type":"AttributionResponseV2","verdict":{"attribution_outcome":"Fail InfraHW",` +
+		`"terminal_states":["Fail"],"decision_graph":{"nodes":[` + strings.Join(nodes, ",") + `],"edges":[` +
+		strings.Join(edges, ",") + `]}},"symptoms":{"X":[` + strings.Join(sites, ",") + `]},"observation_context":[]}`
+
+	resp, err := Decode([]byte(body))
+	require.NoError(t, err)
+
+	id := int64(2)
+	in := &Input{JobNodes: []string{"node-a"}, Lines: map[LineKey]Line{}, Observations: []Observation{
+		{ID: &id, State: ObservationDelivered, Source: "syslog", Node: "node-a"},
+	}}
+
+	start := time.Now()
+	view := Project(resp, in)
+	elapsed := time.Since(start)
+
+	t.Logf("reply %d bytes, projected in %v", len(body), elapsed)
+	require.NotNil(t, view.Graph)
+	assert.Len(t, view.Graph.Nodes, n)
+	assert.Less(t, elapsed, time.Second)
 }

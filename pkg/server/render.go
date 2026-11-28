@@ -29,7 +29,7 @@ import (
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
 )
 
-// Output caps for a diagnosis (design B7).
+// Output caps for a diagnosis.
 const (
 	maxSitesShown = 8
 	maxPathShown  = 64
@@ -157,8 +157,8 @@ type EvidenceOut struct {
 	Status        string            `json:"status" jsonschema:"complete, partial or none, as upstream's evidence status. It is not the top-level partial: a requested source with no files at all makes this partial while partial stays false, since nothing this server had was lost"`
 	Basis         string            `json:"basis" jsonschema:"host_logs, workload_logs_only or scheduler_state_only (no entry was accepted)"`
 	Sources       []SourceOut       `json:"by_source"`
-	Warnings      []verdict.Warning `json:"warnings" jsonschema:"what was skipped, cut, not sent or not read, by resource and kind; at most 50"`
-	WarningsTotal int               `json:"warnings_total"`
+	Warnings      []verdict.Warning `json:"warnings" jsonschema:"what was skipped, cut, not sent or not read, by resource and kind: at most 50, then a warnings_truncated mark when more were left out"`
+	WarningsTotal int               `json:"warnings_total" jsonschema:"every warning, those left out included; the mark is not counted"`
 }
 
 // DiagnoseOutput is attribution_diagnose_job's result.
@@ -276,7 +276,7 @@ func (s *Server) renderDiagnosis(d *Diagnosis, in DiagnoseInput, session Session
 
 	out.Evidence = EvidenceOut{
 		Status: v.Evidence.Status, Basis: v.Evidence.Basis, Sources: []SourceOut{},
-		Warnings: []verdict.Warning{}, WarningsTotal: len(v.Evidence.Warnings),
+		Warnings: []verdict.Warning{}, WarningsTotal: v.Evidence.Total,
 	}
 
 	for _, w := range v.Evidence.Warnings {

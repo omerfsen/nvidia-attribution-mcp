@@ -26,15 +26,18 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/time/rate"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/output"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/settings"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 )
@@ -48,7 +51,7 @@ const Name = "nvidia-attribution"
 const CredentialClaim = "Credentials: none. This server holds no credential and sends no Authorization or " +
 	"Cookie header to the Attribution Service."
 
-// Fixed limits (design B9). They are not settings.
+// Fixed limits. They are not settings.
 const (
 	// The spec requires rate limiting tool calls. This is far above what a client needs.
 	callsPerSecond = 10
@@ -211,12 +214,12 @@ func (e *toolError) Error() string { return e.Kind + ": " + e.Next }
 
 func refuse(kind, next string) error { return &toolError{Kind: kind, Next: next} }
 
-var errTooManyCalls = refuse("too_many_calls", "at most 10 tool calls a second (burst 20); try again in a second")
+var errTooManyCalls = &toolError{Kind: "too_many_calls", Next: "at most 10 tool calls a second (burst 20); try again in a second"}
 
 // guardCalls applies the global call rate limit to every tools/call before the SDK checks
-// its arguments, so a call the schema refuses is limited too, and gives every
-// attribution_diagnose_job call an audit line, including one the rate limit or the schema
-// refused before the handler ran.
+// its arguments, so a call the schema refuses is limited too; bounds every error a call
+// returns (boundError); and gives every attribution_diagnose_job call an audit line,
+// including one the rate limit, the schema or a panic ended before the handler wrote one.
 func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
 		call, ok := request.(*mcp.CallToolRequest)
@@ -232,25 +235,141 @@ func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
 				s.logDiagnose(ctx, auditInput(call.Params.Arguments), auditRecord{outcome: "refused_rate"}, start)
 			}
 
-			return &mcp.CallToolResult{
-				IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: errTooManyCalls.Error()}},
-			}, nil
+			return errorResult(errTooManyCalls), nil
 		}
 
 		if !diagnose {
-			return next(ctx, method, request)
+			return boundError(next(ctx, method, request))
 		}
 
 		logged := &atomic.Bool{}
+
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				if !logged.Load() {
+					s.logDiagnose(ctx, auditInput(call.Params.Arguments),
+						auditRecord{outcome: "failed", kind: kindUnexpected}, start)
+				}
+
+				panic(recovered) // receive turns it into a tool error
+			}
+		}()
+
 		result, err := next(context.WithValue(ctx, auditedKey{}, logged), method, request)
 
 		if !logged.Load() {
-			s.logDiagnose(ctx, auditInput(call.Params.Arguments), auditRecord{outcome: "refused_invalid"}, start)
+			s.logDiagnose(ctx, auditInput(call.Params.Arguments), unloggedOutcome(result, err), start)
 		}
 
-		return result, err
+		return boundError(result, err)
 	}
 }
+
+// kindUnexpected is the kind of a failure this server did not plan for.
+const kindUnexpected = "unexpected"
+
+// unloggedOutcome is the audit outcome of a diagnose call whose handler wrote no line: the
+// SDK refused its arguments, the tool is not registered (no Service is configured), or the
+// handler failed before it could write one (a panic the panic guard caught).
+func unloggedOutcome(result mcp.Result, err error) auditRecord {
+	var wire *jsonrpc.Error
+	if errors.As(err, &wire) && unknownTool(wire) {
+		return auditRecord{outcome: "refused_not_registered"}
+	}
+
+	if call, ok := result.(*mcp.CallToolResult); ok && err == nil && call.IsError && sdkRefusal(call) {
+		return auditRecord{outcome: "refused_invalid"}
+	}
+
+	return auditRecord{outcome: "failed", kind: kindUnexpected}
+}
+
+// sdkRefusal reports a tool error the SDK wrote itself: it checks the arguments against the
+// tool's input schema and decodes them before the handler runs, and every error a handler
+// returns is a *toolError.
+func sdkRefusal(call *mcp.CallToolResult) bool {
+	var own *toolError
+	return call.GetError() != nil && !errors.As(call.GetError(), &own)
+}
+
+// Error text caps. A refusal the SDK writes echoes the offending value or key, which can be
+// as long as the 16 MiB line limit; what a caller sees of it is cut to maxErrorDetailBytes.
+const (
+	maxErrorDetailBytes = 256
+	maxErrorBytes       = 1024
+)
+
+const nextStepArguments = "check the arguments against this tool's inputSchema in tools/list: every value " +
+	"is an enum, a bounded integer or a pattern-bound string, and unknown keys are refused"
+
+// errorResult is a tool error carrying a kind and the next step, and nothing else.
+func errorResult(err *toolError) *mcp.CallToolResult {
+	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}
+}
+
+// boundError gives every error a tools/call returns a kind, a next step and a bounded size.
+//
+//   - A tool error the SDK wrote (a schema or decode refusal) becomes invalid_arguments, with
+//     what failed cleaned and cut, then the next step.
+//   - Any other tool error text is cleaned and cut. This server's own are already short.
+//   - A JSON-RPC error keeps its code. An unknown tool gets a fixed message; any other has
+//     its message cut. A plain error (the SDK's own failure) becomes a fixed internal error,
+//     its text on stderr only.
+func boundError(result mcp.Result, err error) (mcp.Result, error) {
+	if err != nil {
+		var wire *jsonrpc.Error
+		if !errors.As(err, &wire) {
+			detail := cutError(err.Error())
+			slog.Error("a tool call failed in the SDK", "error", detail)
+
+			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInternalError, Message: kindUnexpected + ": " + nextStepLog}
+		}
+
+		bounded := *wire
+		if unknownTool(wire) {
+			bounded.Message = "unknown_tool: no tool has this name; tools/list lists them"
+		} else {
+			bounded.Message = cutError(wire.Message)
+		}
+
+		if len(bounded.Data) > maxErrorBytes {
+			bounded.Data = nil
+		}
+
+		return nil, &bounded
+	}
+
+	call, ok := result.(*mcp.CallToolResult)
+	if !ok || call == nil || !call.IsError {
+		return result, nil
+	}
+
+	if sdkRefusal(call) {
+		detail, _ := output.Clean(call.GetError().Error(), maxErrorDetailBytes)
+		return errorResult(&toolError{Kind: "invalid_arguments", Next: detail + "; " + nextStepArguments}), nil
+	}
+
+	for i, content := range call.Content {
+		if text, ok := content.(*mcp.TextContent); ok && len(text.Text) > maxErrorBytes {
+			call.Content[i] = &mcp.TextContent{Text: cutError(text.Text)}
+		}
+	}
+
+	return call, nil
+}
+
+// cutError cleans text and cuts it to maxErrorBytes, the cut mark included.
+func cutError(text string) string {
+	cut, _ := output.Clean(text, maxErrorBytes-len("…"))
+	return cut
+}
+
+// unknownTool reports the SDK's answer to a call of a tool that is not registered.
+func unknownTool(err *jsonrpc.Error) bool {
+	return err.Code == jsonrpc.CodeInvalidParams && strings.HasPrefix(err.Message, "unknown tool ")
+}
+
+const nextStepLog = "the tool failed; check this server's log on stderr"
 
 // auditedKey holds the *atomic.Bool that logDiagnose sets, so guardCalls knows the handler
 // wrote the call's audit line.
@@ -300,7 +419,7 @@ func register[In, Out any](s *Server, tool *mcp.Tool, handler mcp.ToolHandlerFor
 
 				var none Out
 
-				result, out, err = nil, none, refuse("unexpected", "the tool failed; check this server's log on stderr")
+				result, out, err = nil, none, refuse(kindUnexpected, nextStepLog)
 			}
 		}()
 
@@ -374,5 +493,5 @@ func serviceError(tool string, err error) error {
 
 	slog.Error("a tool failed", "tool", tool, "error", err)
 
-	return refuse("unexpected", "the tool failed; check this server's log on stderr")
+	return refuse(kindUnexpected, nextStepLog)
 }

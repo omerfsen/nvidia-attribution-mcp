@@ -6,6 +6,11 @@ in [tools.json](tools.json). Both are generated with `ATTRIBUTION_MCP_SERVICE_UR
 `attribution_diagnose_job` and `attribution_get_symptom_chain` are not registered and a client sees
 five tools.
 
+Result caps (64 KiB, 16 KiB for `attribution_explain_failure`) are on a result's structured
+content as JSON. go-sdk repeats that JSON in a text block, so a whole `CallToolResult` on the wire
+is about twice as long. An error result is a kind, a colon and the next step, at most 1024 bytes; a
+call the input schema refuses gets `invalid_arguments` with what failed cut to 256 bytes.
+
 ## Server
 
 | Field | Value |
@@ -45,7 +50,7 @@ A diagnosis lists any of these in `caveats`. Read them before trusting the verdi
 
 ## attribution_describe_job
 
-**Describe a job.** Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent, so a file that cannot be read is still listed and attribution_diagnose_job reports it as read_error. File indexes here are the ones file_ref uses. Capped at 64 KiB: when the file lists do not fit, every directory lists the same number of files and says files_total and files_truncated; totals stay exact.
+**Describe a job.** Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent, so a file that cannot be read is still listed and attribution_diagnose_job reports it as read_error. File indexes here are the ones file_ref uses. Capped at 64 KiB: when the file lists do not fit, every directory lists the same number of files and says files_total and files_truncated; when no file list fits, the warnings are cut too and end with warnings_truncated. Totals, skip counts and warnings_total stay exact.
 
 Annotations: `readOnlyHint` true, `destructiveHint` false, `idempotentHint` true, `openWorldHint` false.
 
@@ -74,12 +79,12 @@ present, `[]` when empty.
 | `predicted_evidence` | string | no_logs, workload_logs_only, host_logs_only or workload_and_host_logs, from the files that would be sent |
 | `row` | object | the job's contexts.json row as this server reads it |
 | `totals` | object |  |
-| `warnings` | array of object | what was skipped or could not be read, by resource and kind; at most 50 |
-| `warnings_total` | integer |  |
+| `warnings` | array of object | what was skipped or could not be read, by resource and kind: at most 50, then a warnings_truncated mark when more were left out (fewer when the result was cut to 64 KiB) |
+| `warnings_total` | integer | every warning, those left out included; the mark is not counted |
 
 ## attribution_diagnose_job
 
-**Diagnose a job.** Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.
+**Diagnose a job.** Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache, unless that verdict lost evidence to the Service (caveat observations_failed, observation_not_processed or storage_full): then it runs again. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.
 
 Annotations: `readOnlyHint` false, `destructiveHint` false, `idempotentHint` true, `openWorldHint` false.
 

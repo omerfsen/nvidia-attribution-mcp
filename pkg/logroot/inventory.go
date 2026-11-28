@@ -109,6 +109,8 @@ type Inventory struct {
 	Applog   []File
 	Nodes    []NodeDir
 	Warnings []Warning
+	// WarningsDropped counts warnings left out of Warnings past MaxWarnings.
+	WarningsDropped int
 	// Missing counts missing directories: applog_dir, syslog_dir, node_dir.
 	Missing       map[string]int
 	BytesToSend   int64
@@ -137,7 +139,8 @@ func (inv *Inventory) Files() []*File {
 	return out
 }
 
-// MaxWarnings bounds the warning list of one inventory; the counts stay exact past it.
+// MaxWarnings bounds the warning list of one inventory; WarningsDropped and the skip counts
+// stay exact past it.
 const MaxWarnings = 256
 
 // KindWarningsTruncated is the last warning when more were dropped.
@@ -149,6 +152,9 @@ func (inv *Inventory) warn(resource, kind string) {
 		inv.Warnings = append(inv.Warnings, Warning{Resource: resource, Kind: kind})
 	case len(inv.Warnings) == MaxWarnings:
 		inv.Warnings = append(inv.Warnings, Warning{Resource: "applog+syslog", Kind: KindWarningsTruncated})
+		inv.WarningsDropped++
+	default:
+		inv.WarningsDropped++
 	}
 }
 

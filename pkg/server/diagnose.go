@@ -103,8 +103,9 @@ func sourceNames(sources logroot.Sources) []string {
 	return out
 }
 
-// cacheKey covers everything that could change the verdict: the row, the files' windows and
-// hashes, the sources, the Service version and this server's version.
+// cacheKey covers everything that could change the verdict or its evidence: the row, the
+// files' windows and hashes, what was skipped, the sources, the Service version and this
+// server's version.
 func (s *Server) cacheKey(row *logroot.Row, inv *logroot.Inventory, sources []string, serviceVersion string) string {
 	info, _ := wire.Encode(entries.Info(row, ""))
 	hash := sha256.New()
@@ -123,6 +124,13 @@ func (s *Server) cacheKey(row *logroot.Row, inv *logroot.Inventory, sources []st
 	for _, f := range inv.Files() {
 		write(f.Source, f.Node, f.RelPath(), strconv.FormatInt(f.WindowStart, 10), strconv.FormatInt(f.WindowLen, 10),
 			hex.EncodeToString(f.SHA256[:]))
+	}
+
+	// What was not sent changes partial and the warnings, so a new skip is a new key.
+	write("warnings", strconv.Itoa(inv.WarningsDropped))
+
+	for _, w := range inv.Warnings {
+		write(w.Resource, w.Kind)
 	}
 
 	return hex.EncodeToString(hash.Sum(nil))
@@ -172,7 +180,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	key := s.cacheKey(row, inv, names, serviceVersion)
 
-	if cached, ok := s.cache.get(key); ok {
+	if cached, ok := s.cache.get(key); ok && !lostToService(cached.View) {
 		s.logDiagnose(ctx, in, auditRecord{outcome: "ok", cacheHit: true, session: "not_created"}, start)
 
 		session := SessionOut{Deleted: string(svcclient.SessionNotCreated), Cached: true,
@@ -244,6 +252,21 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	return nil, out, err
 }
 
+// lostToService reports a verdict the Service built without all the evidence it was sent:
+// an observation failed, was not processed, or did not fit its storage. The next call over
+// the same files runs a new diagnosis instead of serving it from the cache; it stays cached
+// until then, for attribution_get_symptom_chain and the job lists.
+func lostToService(view *verdict.View) bool {
+	for _, caveat := range view.Caveats {
+		switch caveat {
+		case verdict.CaveatObservationsFailed, verdict.CaveatObservationNotProcessed, verdict.CaveatStorageFull:
+			return true
+		}
+	}
+
+	return false
+}
+
 func recordOf(outcome *svcclient.Outcome) auditRecord {
 	record := auditRecord{session: string(svcclient.SessionNotCreated)}
 	if outcome == nil {
@@ -275,7 +298,7 @@ func (s *Server) projectInput(row *logroot.Row, inv *logroot.Inventory, connecto
 		Lines: map[verdict.LineKey]verdict.Line{}, StoppedBy: string(outcome.StoppedBy), JobNodes: row.Nodes,
 		VersionSkew: outcome.VersionSkew, GraphUnavailable: outcome.DecisionGraphUnavailable,
 		Observations: []verdict.Observation{}, Sources: []verdict.SourceReport{},
-		Warnings: []verdict.Warning{},
+		Warnings: []verdict.Warning{}, WarningsDropped: inv.WarningsDropped,
 	}
 
 	for _, w := range inv.Warnings {

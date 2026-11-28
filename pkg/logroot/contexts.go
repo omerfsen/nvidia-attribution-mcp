@@ -28,7 +28,7 @@ import (
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/isotime"
 )
 
-// Row limits (design B4).
+// Row limits.
 const (
 	MaxRows         = 10000
 	MaxNodes        = 4096

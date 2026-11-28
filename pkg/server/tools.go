@@ -22,7 +22,7 @@ import (
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
 )
 
-// Argument bounds (design B7).
+// Argument bounds.
 const (
 	jobsPerPage     = 25
 	maxJobPages     = 400
@@ -158,7 +158,8 @@ func (s *Server) register() {
 			"no file content is read and nothing is sent, so a file that cannot be read is still listed and " +
 			"attribution_diagnose_job reports it as read_error. File indexes here are the ones file_ref uses. " +
 			"Capped at 64 KiB: when the file lists do not fit, every directory lists the same number of files " +
-			"and says files_total and files_truncated; totals stay exact.",
+			"and says files_total and files_truncated; when no file list fits, the warnings are cut too and end " +
+			"with warnings_truncated. Totals, skip counts and warnings_total stay exact.",
 	}
 	describeTool.InputSchema = schemaFor[DescribeJobInput](func(properties map[string]*jsonschema.Schema) {
 		jobArgument(properties["job"])
@@ -227,7 +228,9 @@ func (s *Server) register() {
 			"tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms " +
 			"symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw " +
 			"log text is returned. It reads the job's files and creates and deletes one Service session; it " +
-			"changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One " +
+			"changes no file. A repeat within 30 minutes over unchanged files is served from the cache, unless " +
+			"that verdict lost evidence to the Service (caveat observations_failed, observation_not_processed " +
+			"or storage_full): then it runs again. One " +
 			"diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at " +
 			"64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are " +
 			"trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use " +

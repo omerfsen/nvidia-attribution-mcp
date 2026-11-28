@@ -22,7 +22,7 @@ import (
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/wire"
 )
 
-// Limits on what is sent (design B5).
+// Limits on what is sent.
 const (
 	// MaxEntries per observation; above it the last ones are kept.
 	MaxEntries = 1_000_000

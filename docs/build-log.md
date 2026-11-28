@@ -755,7 +755,7 @@ unit tests over an in-memory MCP session with a fake Service.
 
 ## Step 2, review fixes (2026-11-28)
 
-The advisor's gate on stage Tools found three blocking problems and a list of smaller ones. Each was checked
+A review of stage Tools found three blocking problems and a list of smaller ones. Each was checked
 against the code first; all three blocking ones were confirmed.
 
 ### The 64 KiB result cap was not enforced (blocking, confirmed)
@@ -860,3 +860,94 @@ against the code first; all three blocking ones were confirmed.
 - `make docs` regenerated `docs/tools.json` and `docs/tools.md`; `-update-scenarios` regenerated the goldens,
   with the diffs above checked by hand.
 
+
+## Step 3, second review fixes (2026-11-28)
+
+A second review of stage Tools found two blocking problems and a list of smaller ones. Each was checked against
+the code first; both blocking ones were confirmed.
+
+### describe_job could still go over 64 KiB (blocking, confirmed)
+
+- Confirmed by reading: `fitDescribe` only shortened file lists, so with every list empty nothing else gave way,
+  and its comment ("with no files listed it always fits ... which a test checks") was wrong: the limits test had
+  no skip and no warning.
+- `fitDescribe` now has a floor: after the file lists (binary search, as before) it keeps the most warnings that
+  fit and ends them with the `warnings_truncated` mark. With no files and only the mark, the result is at most
+  the row, 64 node names and nine skip reasons per directory: `TestDescribeFloorFitsWithRoom` builds that at
+  every cap and longest value and measures 54,766 bytes (8 KiB of room is asserted). The binary search moved into
+  `largestFitting`, shared by both steps.
+- `TestDescribeWithEverySkipFitsTheCap`, through the real tool: 64 nodes with 253-byte names, a 128-byte job id,
+  a full row (attempt, failed node, labels, time zone, time limit, gpu count, cancelled_by), and in every node
+  directory a bad name, three compressed files, an empty file, three directories, three symlinks, one file past
+  the 64 read and 63 files past the job cap (eight sparse 8 MiB applog files reach 64 MiB). It asserts the seven
+  reasons in every directory, the cut warnings with the mark, exact totals, and the cap. With the new floor
+  removed through a build overlay it fails at 65,736 bytes.
+- Dead ends: the first version of that test fit without any cut (65,012 bytes): the empty file sorted after the
+  64 names read, so it was never seen, and the first 50 warnings mixed short ones (`(name withheld)`, the
+  directory's own `too_many_files`) with long ones. Several long-named skips of each kind and a full row pushed it
+  over.
+- Tool description: when no file list fits, the warnings are cut too.
+
+### Error results had no kind and no size bound (blocking, confirmed)
+
+- Confirmed through the built binary: a 200,000-byte `job` value came back as a 200,133-byte isError text, the
+  SDK's own `validating "arguments": ...` echoing the value; an unknown tool name came back in the JSON-RPC
+  message.
+- `guardCalls` now passes every tools/call result through `boundError`. A tool error the SDK wrote (its
+  `GetError` is not a `*toolError`, since every handler error is one) becomes
+  `invalid_arguments: <what failed, cleaned, 256 bytes>; <next step>`. Any other error text is cleaned and cut to
+  1 KiB. An unknown tool gets the fixed `unknown_tool: no tool has this name; tools/list lists them`; another
+  JSON-RPC error keeps its code with its message cut; a plain error becomes a fixed internal error, its text on
+  stderr only. A panic result now reads `unexpected: <next step>` too.
+- The same check, through the binary over stdio after the fix: both 200,000-byte calls answer in 534 bytes, the
+  unknown name in 120.
+- `TestSchemaRefusalsAreBoundedWithAKind` runs every tool with a 200,000-byte key, a key with a fence close and
+  an escape, and (for the three job tools) a 200,000-byte value. `TestAnUnknownToolGetsAFixedMessage`,
+  `TestBoundError`. With `boundError` taken out it fails.
+- Audit outcome: a diagnose call whose handler wrote no line was always `refused_invalid`. Now it is
+  `refused_invalid` only for an SDK refusal, `refused_not_registered` when no Service is configured, and `failed`
+  with kind `unexpected` when the handler panicked; a panic that unwinds through `guardCalls` is logged before it
+  is re-raised. `TestUnloggedDiagnoseCallsGetTheRightOutcome`.
+
+### Smaller ones
+
+- **A lossy verdict was served from the cache** (confirmed): a verdict with caveat `observations_failed`,
+  `observation_not_processed` or `storage_full` is now not a cache hit; the next call runs again. It stays cached
+  until then, so the chain tool and the job lists still see it. `TestALossyVerdictIsDiagnosedAgain`.
+  `TestViewsAgree` renders such a cached verdict directly instead of through a second diagnose call.
+- **The cache key ignored skips** (confirmed): it now covers every warning (resource and kind) and the dropped
+  count, so a new `.gz` file or symlink is a new key with its warning.
+  `TestTheCacheKeyCoversSkipsAndTheServiceVersion`, which also checks the Service version in the key by calling
+  `cacheKey` directly (svcclient holds the version for a minute).
+- **blame_from_workload_logs_only ignored the delivered check** (confirmed): it now uses the same
+  `hostEvidence` check as `evidence.basis`, on the reply's sites. The injection golden now carries the caveat.
+  `TestBlameFromWorkloadLogsIsFlagged` has a syslog site citing an observation never sent.
+- **warnings_total was not a total** (confirmed): the inventory counts what it drops past 256
+  (`WarningsDropped`), and both tools' `warnings_total` count every warning but the mark. The field descriptions
+  say "at most 50, then a warnings_truncated mark".
+- **Projection time grew with the square of the reply** (confirmed): each decision node walked every site. Sites
+  are indexed once by symptom, source and position. 20,000 sites and 20,000 nodes on one symptom (a 7.1 MiB reply):
+  3.17 s before, 46 ms after, on the build machine. `TestProjectionStaysLinear` asserts under 1 s.
+- **Missing tests** added: `TestACancelledRequestGetsNoReply` and `TestABadLineGetsAnErrorAndTheSessionGoesOn`
+  over this server's `StdioTransport` on pipes, line by line (the first fails with the cancel mark removed);
+  `TestExplainFailureFitsItsCapForEveryEntry` (378 entries, the largest 4,106 bytes); `TestChainPageAtItsLongestFitsTheCap`
+  (50 nodes of escaped text: 10 kept, 62,609 bytes, `truncated`).
+- **Docs:** tools.md says the caps are on the structured content as JSON and the wire result is about twice that,
+  and gives the error caps. The diagnose description says a lossy verdict runs again.
+- **Design citations:** comments no longer cite `design Bn`; `docs/design.md` stays untracked.
+- The build-log line on the earlier review is worded as a review.
+
+### Not changed (owner decisions)
+
+- How many node directories are missing is not in the diagnosis (as upstream does).
+- The node-list caps (32, 8, 8) stay fixed whatever the name lengths; no paging.
+- What a size cut removes cannot be fetched another way: describe_job has no file paging, and chain nodes cut
+  from a page are on no other page.
+- Whether a design record goes into the repo.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`)
+
+- `go test -p 2 -count=1 ./...`: every package passes.
+- gofmt clean; `go vet` clean (also `-tags lab` and `GOARCH=amd64`); golangci-lint `0 issues`.
+- `make docs` and `make scenarios` regenerated `docs/tools.json`, `docs/tools.md` and the injection golden; the
+  diffs were checked by hand.

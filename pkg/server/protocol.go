@@ -59,9 +59,7 @@ func receive(next mcp.MethodHandler) mcp.MethodHandler {
 			if recovered := recover(); recovered != nil {
 				slog.Error("a tool call panicked", "panic", fmt.Sprint(recovered))
 
-				result = &mcp.CallToolResult{
-					IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "error executing the tool"}},
-				}
+				result = errorResult(&toolError{Kind: kindUnexpected, Next: nextStepLog})
 				err = nil
 			}
 		}()

@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/catalog"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/output"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/settings"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
@@ -82,6 +83,11 @@ func renderTools(t *testing.T, init *mcp.InitializeResult, tools []*mcp.Tool) st
 		"in [tools.json](tools.json). Both are generated with `"+settings.EnvServiceURL+"` set; without it,\n"+
 		"`attribution_diagnose_job` and `attribution_get_symptom_chain` are not registered and a client sees\n"+
 		"five tools.\n\n")
+	fmt.Fprintf(&out, "Result caps (%d KiB, %d KiB for `attribution_explain_failure`) are on a result's structured\n"+
+		"content as JSON. go-sdk repeats that JSON in a text block, so a whole `CallToolResult` on the wire\n"+
+		"is about twice as long. An error result is a kind, a colon and the next step, at most %d bytes; a\n"+
+		"call the input schema refuses gets `invalid_arguments` with what failed cut to %d bytes.\n\n",
+		output.MaxResultBytes>>10, output.MaxCatalogResultBytes>>10, maxErrorBytes, maxErrorDetailBytes)
 	fmt.Fprint(&out, "## Server\n\n")
 	fmt.Fprint(&out, "| Field | Value |\n|---|---|\n")
 	fmt.Fprintf(&out, "| Name | `%s` |\n", init.ServerInfo.Name)

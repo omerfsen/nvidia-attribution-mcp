@@ -285,10 +285,24 @@ func TestViewsAgree(t *testing.T) {
 				}
 
 				first := structured[ChainOutput](t, chainResult)
-				full := structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job",
-					map[string]any{"job": row.ID, "sources": first.Sources, "max_symptoms": 50, "include_demoted": true}))
+				arguments := DiagnoseInput{Job: row.ID, Sources: first.Sources, MaxSymptoms: 50, IncludeDemoted: true}
 
-				require.True(t, full.Session.Cached, "the second view must come from the same cached verdict")
+				var full DiagnoseOutput
+
+				// A verdict that lost evidence to the Service is never served from the cache:
+				// render the cached one the way a cache hit does.
+				if cached, ok := h.server.cache.latest(row.ID); ok && lostToService(cached.View) {
+					out, err := h.server.renderDiagnosis(cached, arguments, SessionOut{Cached: true}, true)
+					require.NoError(t, err)
+
+					full = *out
+				} else {
+					full = structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job", map[string]any{
+						"job": row.ID, "sources": first.Sources, "max_symptoms": 50, "include_demoted": true,
+					}))
+					require.True(t, full.Session.Cached, "the second view must come from the same cached verdict")
+				}
+
 				assert.Equal(t, full.Verdict.TerminalState, first.TerminalState)
 				assert.Equal(t, full.Verdict.SubDomain, first.SubDomain)
 				assert.Equal(t, full.DiagnosedAt, first.DiagnosedAt)

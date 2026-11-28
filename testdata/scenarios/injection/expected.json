@@ -7,6 +7,7 @@
       },
       "result": {
         "caveats": [
+          "blame_from_workload_logs_only",
           "catalog_entry_missing",
           "evidence_line_unmapped",
           "node_outside_job",
@@ -211,6 +212,7 @@
       "result": {
         "available": true,
         "caveats": [
+          "blame_from_workload_logs_only",
           "catalog_entry_missing",
           "evidence_line_unmapped",
           "node_outside_job",

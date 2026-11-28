@@ -39,7 +39,7 @@ func TestAPanicInAToolCallIsAToolError(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, call.IsError)
 	require.Len(t, call.Content, 1)
-	assert.Equal(t, "error executing the tool", call.Content[0].(*mcp.TextContent).Text)
+	assert.Equal(t, "unexpected: "+nextStepLog, call.Content[0].(*mcp.TextContent).Text)
 }
 
 func TestNullArgumentsBecomeAnEmptyObject(t *testing.T) {

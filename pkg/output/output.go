@@ -28,7 +28,7 @@ import (
 	"unicode/utf8"
 )
 
-// Caps on what goes back to the caller (design B9, outputs).
+// Caps on what goes back to the caller.
 const (
 	// MaxServiceTextBytes caps one piece of text from the Service: a symptom name, the
 	// verdict's detail, a decision node's reason.

@@ -35,7 +35,7 @@ import (
 	"time"
 )
 
-// Fixed limits (design B3). They are not settings.
+// Fixed limits. They are not settings.
 const (
 	ConnectTimeout = 3050 * time.Millisecond // the Blueprint's connect timeout
 	StatusTimeout  = 5 * time.Second
