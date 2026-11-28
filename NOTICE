@@ -1,0 +1,12 @@
+nvidia-attribution-mcp
+
+This repository includes material from the NVIDIA Attribution project
+(https://github.com/dsx-ai-factory/attribution), commit 6bbb99c05e318435f7b86d0233b1deb73ea0f621,
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES, licensed under the Apache License, Version 2.0:
+
+- testdata/lab/: the synthetic sample corpus, copied unchanged. testdata/lab/SOURCES lists each file's
+  upstream path and git blob hash; testdata/lab/LICENSE is the upstream license text.
+- lab/service/Dockerfile and lab/service/Dockerfile.dockerignore: derived from upstream's
+  service/service-app/Dockerfile and its .dockerignore, with the changes listed at the top of the Dockerfile.
+
+The lab Service image built from these files is for local tests only and is not published.
