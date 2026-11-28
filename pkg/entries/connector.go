@@ -67,7 +67,7 @@ type SourceReport struct {
 // reading each file only when it is asked for the next one. Its Next is a svcclient.Plan's
 // Next.
 type Connector struct {
-	root     *logroot.Root
+	root     WindowReader
 	inv      *logroot.Inventory
 	Reports  map[string]*SourceReport
 	files    []*logroot.File
@@ -76,8 +76,14 @@ type Connector struct {
 	next     int
 }
 
+// WindowReader reads a hashed file's window again, refusing a file that changed. *logroot.Root
+// is one; tests wrap it to count reads.
+type WindowReader interface {
+	ReadWindow(f *logroot.File) ([]byte, error)
+}
+
 // NewConnector prepares a connector over a hashed inventory.
-func NewConnector(root *logroot.Root, inv *logroot.Inventory) *Connector {
+func NewConnector(root WindowReader, inv *logroot.Inventory) *Connector {
 	c := &Connector{
 		root: root, inv: inv, files: inv.Files(), Prepared: []Prepared{}, Warnings: []logroot.Warning{},
 		Reports: map[string]*SourceReport{},

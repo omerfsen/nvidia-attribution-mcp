@@ -1,0 +1,446 @@
+{
+  "calls": [
+    {
+      "arguments": {},
+      "result": {
+        "cache": {
+          "budget_bytes": 67108864,
+          "bytes": 0,
+          "entries": 0,
+          "ttl_seconds": 1800
+        },
+        "diagnose": {
+          "available": true,
+          "available_in_seconds": 0,
+          "interval_seconds": 10,
+          "running": false
+        },
+        "limits": {
+          "call_burst": 20,
+          "call_timeout_seconds": 30,
+          "calls_per_second": 10,
+          "max_file_bytes": 8388608,
+          "max_job_bytes": 67108864,
+          "max_result_bytes": 65536,
+          "request_timeout_seconds": 10
+        },
+        "log_root": {
+          "reload_failed": false,
+          "skipped_rows": [],
+          "valid_jobs": 1,
+          "writable_warning": false
+        },
+        "server": {
+          "name": "nvidia-attribution",
+          "service_api": "2.0.0",
+          "upstream_commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+          "upstream_tags": [
+            "service-app-v2.0.0",
+            "blueprint-v0.1.0",
+            "attribution-lib-v0.5.0"
+          ],
+          "version": "test"
+        },
+        "service": {
+          "address": "127.0.0.1:0",
+          "compatible": true,
+          "configured": true,
+          "error_kind": "",
+          "healthy": true,
+          "next_step": "",
+          "owner_check": "off",
+          "reachable": true,
+          "transport": "tcp",
+          "version": "2.0.0",
+          "version_skew": false
+        }
+      },
+      "tool": "attribution_service_status",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "state": "COMPLETED"
+      },
+      "result": {
+        "jobs": [],
+        "page": 1,
+        "pages": 1,
+        "reload_failed": false,
+        "skipped_rows": [],
+        "total_matching": 0
+      },
+      "tool": "attribution_list_jobs",
+      "is_error": false
+    },
+    {
+      "arguments": {},
+      "result": {
+        "jobs": [
+          {
+            "applog": {
+              "bytes": 0,
+              "file_count": 0
+            },
+            "attempt_id": "0",
+            "cached_verdict": null,
+            "end_time": "2026-08-06T19:00:00Z",
+            "gpus_per_node": 8,
+            "job": "job-empty",
+            "job_id": "job-empty",
+            "node_count": 1,
+            "start_time": "2026-08-06T18:00:00Z",
+            "state": "FAILED",
+            "syslog": {
+              "node_dirs_missing": 1,
+              "node_dirs_present": 0
+            },
+            "timezone": "UTC"
+          }
+        ],
+        "page": 1,
+        "pages": 1,
+        "reload_failed": false,
+        "skipped_rows": [],
+        "total_matching": 1
+      },
+      "tool": "attribution_list_jobs",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-empty"
+      },
+      "result": {
+        "applog_dir": {
+          "files": [],
+          "present": false,
+          "skipped": []
+        },
+        "node_dirs": [
+          {
+            "dir": "missing",
+            "files": [],
+            "index": 0,
+            "name": "node-a",
+            "skipped": []
+          }
+        ],
+        "node_page": 1,
+        "node_pages": 1,
+        "partial": false,
+        "predicted_evidence": "no_logs",
+        "row": {
+          "applog": {
+            "bytes": 0,
+            "file_count": 0
+          },
+          "attempt_id": "0",
+          "cached_verdict": null,
+          "cancelled_by_present": false,
+          "end_time": "2026-08-06T19:00:00Z",
+          "failed_node": null,
+          "gpu_count": null,
+          "gpus_per_node": 8,
+          "gpus_per_node_source": "row",
+          "job": "job-empty",
+          "job_id": "job-empty",
+          "node_count": 1,
+          "scheduler": "omitted",
+          "scheduler_name": "",
+          "start_time": "2026-08-06T18:00:00Z",
+          "state": "FAILED",
+          "syslog": {
+            "node_dirs_missing": 1,
+            "node_dirs_present": 0
+          },
+          "time_limit": null,
+          "timezone": "UTC",
+          "timezone_source": "derived",
+          "workload_framework": "",
+          "workload_type": ""
+        },
+        "totals": {
+          "bytes_to_send": 0,
+          "files_to_send": 0,
+          "over_job_cap": 0
+        },
+        "warnings": [],
+        "warnings_total": 0
+      },
+      "tool": "attribution_describe_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "page": 16
+      },
+      "result": {
+        "catalog_source": {
+          "commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+          "entries": 378,
+          "path": "blueprint/src/attribution_blueprint/data/failures.yml"
+        },
+        "failures": [
+          {
+            "category": "gpu",
+            "id": "xid-94",
+            "likely_owner": "infrastructure",
+            "operational_state": "drain",
+            "remediation_actions": [
+              "restart_app",
+              "service_required"
+            ],
+            "severity": "high",
+            "title": "XID 94",
+            "verification": "verified"
+          },
+          {
+            "category": "gpu",
+            "id": "xid-94-95",
+            "likely_owner": "infrastructure",
+            "operational_state": "not_declared",
+            "remediation_actions": [],
+            "severity": "high",
+            "title": "XID 94 / XID 95",
+            "verification": "verified"
+          },
+          {
+            "category": "gpu",
+            "id": "xid-95",
+            "likely_owner": "infrastructure",
+            "operational_state": "drain",
+            "remediation_actions": [
+              "reset_gpu"
+            ],
+            "severity": "critical",
+            "title": "XID 95",
+            "verification": "verified"
+          }
+        ],
+        "page": 16,
+        "pages": 16,
+        "total_matching": 378
+      },
+      "tool": "attribution_list_failures",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "failure_id": "xid-79"
+      },
+      "result": {
+        "aliases": [
+          "GPU has fallen off the bus",
+          "gpu is lost reported by slurm"
+        ],
+        "catalog": {
+          "category": "gpu",
+          "id": "xid-79",
+          "likely_owner": "infrastructure",
+          "operational_state": "drain",
+          "remediation_actions": [
+            "reset_gpu",
+            "service_required"
+          ],
+          "severity": "critical",
+          "title": "XID 79",
+          "verification": "verified"
+        },
+        "catalog_source": {
+          "commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+          "entries": 378,
+          "path": "blueprint/src/attribution_blueprint/data/failures.yml"
+        },
+        "last_reviewed": "2026-04-24",
+        "references": [
+          {
+            "title": "NVIDIA XID error reference",
+            "url": "https://docs.nvidia.com/deploy/xid-errors/"
+          }
+        ],
+        "related": [
+          "xid-48",
+          "xid-94-95"
+        ],
+        "signals": [
+          {
+            "kind": "xid",
+            "note": "kernel log",
+            "pattern": "XID 79",
+            "source": ""
+          },
+          {
+            "kind": "log",
+            "note": "dmesg / nvidia-smi",
+            "pattern": "GPU has fallen off the bus",
+            "source": ""
+          },
+          {
+            "kind": "log",
+            "note": "Slurm or NHC report",
+            "pattern": "GPU is lost",
+            "source": ""
+          }
+        ],
+        "summary": "The GPU driver lost PCIe access to a GPU; the affected node usually requires drain and hardware/driver recovery.",
+        "technical_details": "XID 79 indicates the GPU was no longer accessible over its PCIe connection. It is often caused by hardware, PCIe link, power, or driver issues. ",
+        "tenant_sre": {
+          "action": "Your remediation system should first attempt nvidia-smi --gpu-reset on the affected GPU (no other process may be using it). If the job still fails on this node, contact your cluster administrator or cloud provider. Include the NVIDIA Attribution diagnosis (verdict, symptom chain, and source logs).",
+          "impact": "Distributed jobs usually fail after one rank loses its GPU.",
+          "summary": "The driver could not access the GPU over its bus connection.",
+          "support_details": "Include rank/node mapping and any preceding XID, PCIe, or Slurm messages.",
+          "title": "GPU disappeared from the node"
+        },
+        "truncated": false
+      },
+      "tool": "attribution_explain_failure",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-empty"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "scheduler_state_only",
+          "by_source": [
+            {
+              "bytes_sent": 0,
+              "entries_accepted": 0,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 0,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 0,
+              "skipped": [],
+              "source": "applog",
+              "status": "empty"
+            },
+            {
+              "bytes_sent": 0,
+              "entries_accepted": 0,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 0,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 0,
+              "skipped": [],
+              "source": "syslog",
+              "status": "empty"
+            }
+          ],
+          "status": "none",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-empty",
+        "log_text_node_hints": [],
+        "node_pairs": [],
+        "partial": false,
+        "responsible_nodes": [],
+        "root_symptom": null,
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [],
+        "symptoms_total": 0,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003e\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [],
+          "sub_domain": "unclassified",
+          "terminal_state": "unknown",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-empty"
+      },
+      "result": {
+        "available": true,
+        "caveats": [],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-empty",
+        "nodes": [],
+        "nodes_total": 0,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [],
+        "root_symptom_name": null,
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [],
+        "sub_domain": "unclassified",
+        "terminal_state": "unknown",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-empty",
+        "page": 20,
+        "stage": "FILTER"
+      },
+      "result": {
+        "available": true,
+        "caveats": [],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-empty",
+        "nodes": [],
+        "nodes_total": 0,
+        "page": 20,
+        "pages": 1,
+        "path_to_outcome": [],
+        "root_symptom_name": null,
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [],
+        "sub_domain": "unclassified",
+        "terminal_state": "unknown",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /v2/healthz",
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

@@ -1,0 +1,2 @@
+2026-08-06T18:38:59+00:00 node-a kernel: some earlier line
+2026-08-06T18:39:00+00:00 node-a kernel: NVRM: Xid (PCI:0000:84:00): 79, GPU has fallen off the bus.

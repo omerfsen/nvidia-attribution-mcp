@@ -1,0 +1,2350 @@
+{
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Describe a job"
+      },
+      "description": "Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent. File indexes here are the ones file_ref uses.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "description": "the job's id in contexts.json; attribution_list_jobs lists them",
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$",
+            "type": "string"
+          },
+          "node_page": {
+            "default": 1,
+            "description": "which page of 64 nodes, default 1",
+            "maximum": 64,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "type": "object"
+      },
+      "name": "attribution_describe_job",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "applog_dir": {
+            "additionalProperties": false,
+            "properties": {
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cut": {
+                      "description": "the file is larger than the window",
+                      "type": "boolean"
+                    },
+                    "index": {
+                      "description": "file_index in file_ref",
+                      "type": "integer"
+                    },
+                    "name": {
+                      "description": "the file name, or (name withheld) when it is not a safe name",
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "window_bytes": {
+                      "description": "how much of the end of the file would be sent",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "index",
+                    "size",
+                    "window_bytes",
+                    "cut"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "present": {
+                "type": "boolean"
+              },
+              "skipped": {
+                "description": "files not sent, by reason",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "files",
+              "skipped",
+              "present"
+            ],
+            "type": "object"
+          },
+          "node_dirs": {
+            "description": "each job node's syslog directory, at most 64 per page",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dir": {
+                  "description": "present or missing",
+                  "type": "string"
+                },
+                "files": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "cut": {
+                        "description": "the file is larger than the window",
+                        "type": "boolean"
+                      },
+                      "index": {
+                        "description": "file_index in file_ref",
+                        "type": "integer"
+                      },
+                      "name": {
+                        "description": "the file name, or (name withheld) when it is not a safe name",
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "window_bytes": {
+                        "description": "how much of the end of the file would be sent",
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "index",
+                      "size",
+                      "window_bytes",
+                      "cut"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "index": {
+                  "description": "node_index in file_ref",
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "skipped": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "count": {
+                        "type": "integer"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "reason",
+                      "count"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "dir",
+                "files",
+                "skipped",
+                "index"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "node_page": {
+            "type": "integer"
+          },
+          "node_pages": {
+            "type": "integer"
+          },
+          "partial": {
+            "description": "something could not be read; see warnings",
+            "type": "boolean"
+          },
+          "predicted_evidence": {
+            "description": "no_logs, workload_logs_only, host_logs_only or workload_and_host_logs, from the files that would be sent",
+            "type": "string"
+          },
+          "row": {
+            "additionalProperties": false,
+            "description": "the job's contexts.json row as this server reads it",
+            "properties": {
+              "applog": {
+                "additionalProperties": false,
+                "properties": {
+                  "bytes": {
+                    "type": "integer"
+                  },
+                  "file_count": {
+                    "description": "regular, non-empty files directly in applog/\u003cjob_id\u003e, at most 64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "file_count",
+                  "bytes"
+                ],
+                "type": "object"
+              },
+              "attempt_id": {
+                "type": "string"
+              },
+              "cached_verdict": {
+                "additionalProperties": false,
+                "description": "the newest cached diagnosis; null when none",
+                "properties": {
+                  "age_seconds": {
+                    "type": "integer"
+                  },
+                  "partial": {
+                    "type": "boolean"
+                  },
+                  "sub_domain": {
+                    "type": "string"
+                  },
+                  "terminal_state": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "terminal_state",
+                  "sub_domain",
+                  "age_seconds",
+                  "partial"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "cancelled_by_present": {
+                "description": "the row sets cancelled_by; its value is sent, never shown",
+                "type": "boolean"
+              },
+              "end_time": {
+                "type": "string"
+              },
+              "failed_node": {
+                "description": "lowercased, as sent; null when not set",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "gpu_count": {
+                "description": "null when not set; not sent to the Service",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "gpus_per_node": {
+                "type": "integer"
+              },
+              "gpus_per_node_source": {
+                "description": "row, or setting (ATTRIBUTION_MCP_GPUS_PER_NODE)",
+                "type": "string"
+              },
+              "job": {
+                "description": "the id: the job argument of the other tools",
+                "type": "string"
+              },
+              "job_id": {
+                "description": "the directory name under applog/ and syslog/",
+                "type": "string"
+              },
+              "node_count": {
+                "type": "integer"
+              },
+              "scheduler": {
+                "description": "sent (slurm or kueue) or omitted (static or empty)",
+                "type": "string"
+              },
+              "scheduler_name": {
+                "description": "slurm, kueue or empty",
+                "type": "string"
+              },
+              "start_time": {
+                "type": "string"
+              },
+              "state": {
+                "description": "the scheduler state as contexts.json writes it",
+                "type": "string"
+              },
+              "syslog": {
+                "additionalProperties": false,
+                "properties": {
+                  "node_dirs_missing": {
+                    "type": "integer"
+                  },
+                  "node_dirs_present": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "node_dirs_present",
+                  "node_dirs_missing"
+                ],
+                "type": "object"
+              },
+              "time_limit": {
+                "description": "null when not set",
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "timezone": {
+                "type": "string"
+              },
+              "timezone_source": {
+                "description": "given, or derived from end_time's offset",
+                "type": "string"
+              },
+              "workload_framework": {
+                "type": "string"
+              },
+              "workload_type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "time_limit",
+              "gpu_count",
+              "failed_node",
+              "cached_verdict",
+              "job",
+              "job_id",
+              "attempt_id",
+              "state",
+              "start_time",
+              "end_time",
+              "timezone",
+              "syslog",
+              "applog",
+              "node_count",
+              "gpus_per_node",
+              "timezone_source",
+              "scheduler",
+              "scheduler_name",
+              "workload_type",
+              "workload_framework",
+              "gpus_per_node_source",
+              "cancelled_by_present"
+            ],
+            "type": "object"
+          },
+          "totals": {
+            "additionalProperties": false,
+            "properties": {
+              "bytes_to_send": {
+                "type": "integer"
+              },
+              "files_to_send": {
+                "type": "integer"
+              },
+              "over_job_cap": {
+                "description": "files left out because the job total MAX_JOB_MIB was reached",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "bytes_to_send",
+              "files_to_send",
+              "over_job_cap"
+            ],
+            "type": "object"
+          },
+          "warnings": {
+            "description": "what was skipped or could not be read, by resource and kind; at most 50",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "resource": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "resource",
+                "kind"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "warnings_total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applog_dir",
+          "predicted_evidence",
+          "node_dirs",
+          "warnings",
+          "row",
+          "totals",
+          "node_page",
+          "node_pages",
+          "warnings_total",
+          "partial"
+        ],
+        "type": "object"
+      },
+      "title": "Describe a job"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Diagnose a job"
+      },
+      "description": "Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "include_demoted": {
+            "default": false,
+            "description": "also list sites the Service demoted to supporting evidence (status interesting), default false",
+            "type": "boolean"
+          },
+          "job": {
+            "description": "the job's id in contexts.json; attribution_list_jobs lists them",
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$",
+            "type": "string"
+          },
+          "max_symptoms": {
+            "default": 10,
+            "description": "how many symptoms to list, default 10",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sources": {
+            "default": [
+              "applog",
+              "syslog"
+            ],
+            "description": "which logs to send, default both applog and syslog",
+            "items": {
+              "enum": [
+                "applog",
+                "syslog"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "type": "object"
+      },
+      "name": "attribution_diagnose_job",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "caveats": {
+            "description": "read before trusting the verdict",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "chain_available": {
+            "description": "attribution_get_symptom_chain can show this diagnosis's decision graph",
+            "type": "boolean"
+          },
+          "diagnosed_at": {
+            "type": "string"
+          },
+          "evidence": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "description": "host_logs, workload_logs_only or scheduler_state_only (no entry was accepted)",
+                "type": "string"
+              },
+              "by_source": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bytes_sent": {
+                      "type": "integer"
+                    },
+                    "entries_accepted": {
+                      "type": "integer"
+                    },
+                    "entries_dropped": {
+                      "description": "lines not taken as entries, by reason: undated (this server) or the Service's own reasons",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "files_cut": {
+                      "type": "integer"
+                    },
+                    "files_sent": {
+                      "type": "integer"
+                    },
+                    "observations_duplicate": {
+                      "type": "integer"
+                    },
+                    "observations_failed": {
+                      "type": "integer"
+                    },
+                    "observations_sent": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "description": "files not sent, by reason",
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "count": {
+                            "type": "integer"
+                          },
+                          "reason": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ],
+                        "type": "object"
+                      },
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "ok, partial, error or empty, as upstream's ingestion report",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "entries_dropped",
+                    "skipped",
+                    "source",
+                    "status",
+                    "bytes_sent",
+                    "entries_accepted",
+                    "files_sent",
+                    "files_cut",
+                    "observations_sent",
+                    "observations_failed",
+                    "observations_duplicate"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "status": {
+                "description": "complete, partial or none",
+                "type": "string"
+              },
+              "warnings": {
+                "description": "what was skipped, cut, not sent or not read, by resource and kind; at most 50",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "resource": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resource",
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "warnings_total": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "status",
+              "basis",
+              "by_source",
+              "warnings",
+              "warnings_total"
+            ],
+            "type": "object"
+          },
+          "fence_marker": {
+            "description": "the marker fencing untrusted text in this result",
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "log_text_node_hints": {
+            "description": "job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "node_pairs": {
+            "description": "pairs of job nodes the Service links (collectors.bad_pairs)",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dst_node": {
+                  "type": "string"
+                },
+                "src_node": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "src_node",
+                "dst_node"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "partial": {
+            "description": "some evidence was skipped, cut, not sent or not read: the verdict rests on less than the job's logs",
+            "type": "boolean"
+          },
+          "responsible_nodes": {
+            "description": "job nodes the Service's bad node sites name: the blame that counts",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "root_symptom": {
+            "additionalProperties": false,
+            "description": "object or null: null when the Service names no root symptom",
+            "properties": {
+              "catalog": {
+                "additionalProperties": false,
+                "description": "the pinned catalog entry for the root; null when it has none",
+                "properties": {
+                  "category": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "likely_owner": {
+                    "type": "string"
+                  },
+                  "operational_state": {
+                    "description": "ready, monitor, drain or not_declared",
+                    "type": "string"
+                  },
+                  "remediation_actions": {
+                    "description": "ordered steps, present for drain; [] otherwise",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "severity": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "verification": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "category",
+                  "likely_owner",
+                  "severity",
+                  "operational_state",
+                  "verification",
+                  "remediation_actions"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "file_ref": {
+                "additionalProperties": false,
+                "description": "the line in a file this server sent; null when it is not one or cannot be mapped",
+                "properties": {
+                  "file": {
+                    "description": "the file name, or (name withheld) when it is not a safe name",
+                    "type": "string"
+                  },
+                  "file_index": {
+                    "description": "the file's index in its directory, as attribution_describe_job lists it",
+                    "type": "integer"
+                  },
+                  "line": {
+                    "description": "1-based line in the window this server sent (the file's last MAX_FILE_MIB)",
+                    "type": "integer"
+                  },
+                  "node": {
+                    "description": "the job node; null for applog",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "node_index": {
+                    "description": "the node's index in attribution_describe_job; null for applog",
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "source": {
+                    "description": "applog or syslog",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "node_index",
+                  "node",
+                  "source",
+                  "file",
+                  "file_index",
+                  "line"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "node": {
+                "description": "the job node of the bad node site citing the same line; null when none",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "rule": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "symptom": {
+                "description": "fenced: symptom names can embed log text",
+                "type": "string"
+              },
+              "time": {
+                "type": [
+                  "null",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "rule",
+              "time",
+              "node",
+              "file_ref",
+              "catalog",
+              "symptom",
+              "source"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "session": {
+            "additionalProperties": false,
+            "properties": {
+              "age_seconds": {
+                "description": "how old the verdict is; 0 for a fresh one",
+                "type": "integer"
+              },
+              "cached": {
+                "description": "served from the cache; no session was opened",
+                "type": "boolean"
+              },
+              "deleted": {
+                "description": "deleted, pending (the DELETE did not finish; the Service completes or expires it), lost (the Service no longer had it), not_created, or unknown (a create whose reply never arrived)",
+                "type": "string"
+              },
+              "opened": {
+                "description": "this call opened a Service session",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "deleted",
+              "age_seconds",
+              "opened",
+              "cached"
+            ],
+            "type": "object"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "symptoms": {
+            "description": "the root symptom first, then the Service's order",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "bad_sites": {
+                  "type": "integer"
+                },
+                "demoted_sites": {
+                  "type": "integer"
+                },
+                "root": {
+                  "type": "boolean"
+                },
+                "sites": {
+                  "description": "at most 8",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "file_ref": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "file": {
+                            "description": "the file name, or (name withheld) when it is not a safe name",
+                            "type": "string"
+                          },
+                          "file_index": {
+                            "description": "the file's index in its directory, as attribution_describe_job lists it",
+                            "type": "integer"
+                          },
+                          "line": {
+                            "description": "1-based line in the window this server sent (the file's last MAX_FILE_MIB)",
+                            "type": "integer"
+                          },
+                          "node": {
+                            "description": "the job node; null for applog",
+                            "type": [
+                              "null",
+                              "string"
+                            ]
+                          },
+                          "node_index": {
+                            "description": "the node's index in attribution_describe_job; null for applog",
+                            "type": [
+                              "null",
+                              "integer"
+                            ]
+                          },
+                          "source": {
+                            "description": "applog or syslog",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "node_index",
+                          "node",
+                          "source",
+                          "file",
+                          "file_index",
+                          "line"
+                        ],
+                        "type": [
+                          "null",
+                          "object"
+                        ]
+                      },
+                      "kind": {
+                        "description": "node, resourceless or unknown",
+                        "type": "string"
+                      },
+                      "node": {
+                        "description": "the job node; null for a resourceless site or a node outside the job",
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      },
+                      "rule": {
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      },
+                      "source": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "description": "bad, or interesting (demoted to supporting evidence)",
+                        "type": "string"
+                      },
+                      "time": {
+                        "type": [
+                          "null",
+                          "string"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "node",
+                      "rule",
+                      "time",
+                      "file_ref",
+                      "kind",
+                      "status",
+                      "source"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "sites_total": {
+                  "type": "integer"
+                },
+                "sites_truncated": {
+                  "type": "boolean"
+                },
+                "symptom": {
+                  "description": "fenced",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "symptom",
+                "sites",
+                "bad_sites",
+                "demoted_sites",
+                "sites_total",
+                "root",
+                "sites_truncated"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "symptoms_total": {
+            "type": "integer"
+          },
+          "symptoms_truncated": {
+            "description": "symptoms were cut to max_symptoms or to fit 64 KiB",
+            "type": "boolean"
+          },
+          "text_truncated": {
+            "description": "some fenced text was cut to 300 bytes (shown with a trailing …)",
+            "type": "boolean"
+          },
+          "verdict": {
+            "additionalProperties": false,
+            "properties": {
+              "attribution_outcome": {
+                "description": "the Service's raw outcome, fenced when it is not one of the 13 known values. terminal_state and sub_domain are derived from it and win: branch on those",
+                "type": "string"
+              },
+              "cancellation_actors": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "detail": {
+                "description": "the Service's detail text, fenced, at most 300 bytes",
+                "type": "string"
+              },
+              "failure_domains": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "sub_domain": {
+                "description": "hardware, system_software, application, ambiguous, unattributed, workload_owner, operator, expected, artificial, none or unclassified",
+                "type": "string"
+              },
+              "terminal_state": {
+                "description": "pass, fail, cancelled, expected_failure or unknown. Branch on this, not on attribution_outcome",
+                "type": "string"
+              },
+              "uncertainty_type": {
+                "description": "Aleatoric, Epistemic, unknown, or null when the Service reports none",
+                "type": [
+                  "null",
+                  "string"
+                ]
+              }
+            },
+            "required": [
+              "uncertainty_type",
+              "attribution_outcome",
+              "terminal_state",
+              "sub_domain",
+              "detail",
+              "failure_domains",
+              "cancellation_actors"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "root_symptom",
+          "job",
+          "fence_marker",
+          "diagnosed_at",
+          "sources",
+          "responsible_nodes",
+          "log_text_node_hints",
+          "node_pairs",
+          "symptoms",
+          "caveats",
+          "evidence",
+          "session",
+          "verdict",
+          "symptoms_total",
+          "partial",
+          "symptoms_truncated",
+          "text_truncated",
+          "chain_available"
+        ],
+        "type": "object"
+      },
+      "title": "Diagnose a job"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Explain a catalog failure"
+      },
+      "description": "Return one failure catalog entry in full: aliases, summary, technical details, the tenant SRE's title, impact, action and support details, the recommended operational state and remediation steps, the documented signals (patterns shown as text, never matched against logs), related entries, references and review date. Capped at 16 KiB; truncated says when text was cut. Reads no log and calls no Service. Use attribution_list_failures to find an id.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "failure_id": {
+            "description": "a catalog entry id such as xid-79; attribution_list_failures lists them, and a diagnosis names one in root_symptom.catalog.id",
+            "maxLength": 80,
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "failure_id"
+        ],
+        "type": "object"
+      },
+      "name": "attribution_explain_failure",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "catalog": {
+            "additionalProperties": false,
+            "description": "the entry, in the same shape as in a diagnosis",
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "likely_owner": {
+                "type": "string"
+              },
+              "operational_state": {
+                "description": "ready, monitor, drain or not_declared",
+                "type": "string"
+              },
+              "remediation_actions": {
+                "description": "ordered steps, present for drain; [] otherwise",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "severity": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "verification": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "category",
+              "likely_owner",
+              "severity",
+              "operational_state",
+              "verification",
+              "remediation_actions"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "catalog_source": {
+            "additionalProperties": false,
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "entries": {
+                "type": "integer"
+              },
+              "path": {
+                "description": "the file in the upstream repository",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "commit",
+              "entries"
+            ],
+            "type": "object"
+          },
+          "last_reviewed": {
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "url"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "related": {
+            "description": "ids of related entries",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "signals": {
+            "description": "documented patterns, as text; this server never matches them",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "pattern",
+                "note",
+                "source"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "technical_details": {
+            "type": "string"
+          },
+          "tenant_sre": {
+            "additionalProperties": false,
+            "description": "null when the entry has none",
+            "properties": {
+              "action": {
+                "type": "string"
+              },
+              "impact": {
+                "type": "string"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "support_details": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "summary",
+              "impact",
+              "action",
+              "support_details"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "truncated": {
+            "description": "some text was cut to fit 16 KiB",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "catalog",
+          "tenant_sre",
+          "catalog_source",
+          "summary",
+          "technical_details",
+          "last_reviewed",
+          "aliases",
+          "signals",
+          "related",
+          "references",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "title": "Explain a catalog failure"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get the symptom chain"
+      },
+      "description": "Show the decision graph of the newest cached diagnosis of a job: path_to_outcome, the node indexes from the root evidence to the OUTCOME node; then 50 decision nodes per page, optionally from one pipeline stage only, each with its stage, action (CREATED, MATCHED, REMOVED, PRUNED), fenced symptom and reason, rule, node, time and file_ref; the edges between node indexes; and counts per stage. A symptom the pipeline pruned shows here and not in the diagnosis. Reads only the cache: it sends nothing and reads no file. With no diagnosis of the job in the last 30 minutes it fails with no_cached_verdict; run attribution_diagnose_job first.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "description": "a job attribution_diagnose_job has diagnosed in the last 30 minutes",
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$",
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "description": "which page of 50 decision nodes, default 1",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "stage": {
+            "default": "ALL",
+            "description": "only decision nodes from this pipeline stage, default ALL",
+            "enum": [
+              "ALL",
+              "EXTRACTION",
+              "FILTER",
+              "SCRUB",
+              "REFINER",
+              "CASCADE_PRUNE",
+              "OUTCOME",
+              "UNKNOWN"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "type": "object"
+      },
+      "name": "attribution_get_symptom_chain",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "description": "the diagnosis has a decision graph; false when it was fetched without one",
+            "type": "boolean"
+          },
+          "caveats": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "diagnosed_at": {
+            "type": "string"
+          },
+          "edges": {
+            "description": "edges that touch this page's nodes, at most 200",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "child": {
+                  "type": "integer"
+                },
+                "parent": {
+                  "type": "integer"
+                },
+                "type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "parent",
+                "child"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "fence_marker": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "nodes": {
+            "description": "at most 50 per page",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "description": "CREATED, MATCHED, REMOVED, PRUNED or UNKNOWN",
+                  "type": "string"
+                },
+                "file_ref": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "file": {
+                      "description": "the file name, or (name withheld) when it is not a safe name",
+                      "type": "string"
+                    },
+                    "file_index": {
+                      "description": "the file's index in its directory, as attribution_describe_job lists it",
+                      "type": "integer"
+                    },
+                    "line": {
+                      "description": "1-based line in the window this server sent (the file's last MAX_FILE_MIB)",
+                      "type": "integer"
+                    },
+                    "node": {
+                      "description": "the job node; null for applog",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "node_index": {
+                      "description": "the node's index in attribution_describe_job; null for applog",
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "source": {
+                      "description": "applog or syslog",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "node_index",
+                    "node",
+                    "source",
+                    "file",
+                    "file_index",
+                    "line"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "index": {
+                  "description": "the node's index in the whole graph; edges and path_to_outcome use it",
+                  "type": "integer"
+                },
+                "node": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "node_type": {
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "fenced; null when none",
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "rule": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "symptom": {
+                  "description": "fenced",
+                  "type": "string"
+                },
+                "time": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                }
+              },
+              "required": [
+                "rule",
+                "node",
+                "time",
+                "file_ref",
+                "reason",
+                "node_type",
+                "action",
+                "symptom",
+                "index"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "nodes_total": {
+            "description": "nodes matching stage",
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "path_to_outcome": {
+            "description": "node indexes from the root evidence to the OUTCOME node, at most 64",
+            "items": {
+              "type": "integer"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "root_symptom_name": {
+            "description": "fenced; null when the verdict has no root symptom",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "stage_counts": {
+            "description": "over the whole graph",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "stage": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "stage",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "sub_domain": {
+            "type": "string"
+          },
+          "terminal_state": {
+            "description": "the same as the diagnosis's",
+            "type": "string"
+          },
+          "text_truncated": {
+            "description": "some fenced text was cut to 300 bytes (shown with a trailing …)",
+            "type": "boolean"
+          },
+          "truncated": {
+            "description": "nodes, edges or the path were cut",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "root_symptom_name",
+          "job",
+          "diagnosed_at",
+          "fence_marker",
+          "terminal_state",
+          "sub_domain",
+          "sources",
+          "path_to_outcome",
+          "nodes",
+          "edges",
+          "stage_counts",
+          "caveats",
+          "nodes_total",
+          "page",
+          "pages",
+          "available",
+          "truncated",
+          "text_truncated"
+        ],
+        "type": "object"
+      },
+      "title": "Get the symptom chain"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List catalog failures"
+      },
+      "description": "List entries of the NVIDIA Attribution failure catalog compiled into this server (378 entries at the pinned commit), 25 per page, sorted by id, filtered by category, likely owner, severity and recommended operational state. Each entry has its id, title, category, likely owner, severity, operational state, ordered remediation steps and verification status. Reads no log and calls no Service. Use attribution_explain_failure for one entry's full text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "default": "any",
+            "description": "only entries in this category, default any",
+            "enum": [
+              "any",
+              "application",
+              "container",
+              "distributed_comm",
+              "gpu",
+              "scheduler",
+              "storage",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "likely_owner": {
+            "default": "any",
+            "description": "only entries with this likely owner, default any",
+            "enum": [
+              "any",
+              "ambiguous",
+              "application",
+              "developer",
+              "infrastructure",
+              "scheduler_policy",
+              "user"
+            ],
+            "type": "string"
+          },
+          "operational_state": {
+            "default": "any",
+            "description": "only entries recommending this node state, default any",
+            "enum": [
+              "any",
+              "drain",
+              "monitor",
+              "not_declared",
+              "ready"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "description": "which page of 25 entries, default 1",
+            "maximum": 16,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "severity": {
+            "default": "any",
+            "description": "only entries of this severity, default any",
+            "enum": [
+              "any",
+              "critical",
+              "high",
+              "low",
+              "medium"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "attribution_list_failures",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "catalog_source": {
+            "additionalProperties": false,
+            "properties": {
+              "commit": {
+                "type": "string"
+              },
+              "entries": {
+                "type": "integer"
+              },
+              "path": {
+                "description": "the file in the upstream repository",
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "commit",
+              "entries"
+            ],
+            "type": "object"
+          },
+          "failures": {
+            "description": "each in the same shape as catalog in a diagnosis",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "category": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "likely_owner": {
+                  "type": "string"
+                },
+                "operational_state": {
+                  "description": "ready, monitor, drain or not_declared",
+                  "type": "string"
+                },
+                "remediation_actions": {
+                  "description": "ordered steps, present for drain; [] otherwise",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "verification": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "category",
+                "likely_owner",
+                "severity",
+                "operational_state",
+                "verification",
+                "remediation_actions"
+              ],
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "total_matching": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "failures",
+          "catalog_source",
+          "total_matching",
+          "page",
+          "pages"
+        ],
+        "type": "object"
+      },
+      "title": "List catalog failures"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List jobs"
+      },
+      "description": "List the valid jobs in the log root's contexts.json, 25 per page, ordered by id or by end time, optionally only one scheduler state or jobs with at least min_nodes nodes. Each job has its id (the job argument of the other tools), times, node count, how many applog files and bytes and how many syslog node directories are present, and the terminal_state of a cached diagnosis (null when none). Reads only contexts.json and one directory listing per job's applog and syslog directory; never file content, never the Service. Use attribution_describe_job for one job's files and attribution_diagnose_job for a verdict.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "min_nodes": {
+            "default": 0,
+            "description": "only jobs with at least this many nodes, default 0",
+            "maximum": 4096,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "order": {
+            "default": "id",
+            "description": "id (default) or end_time_desc (newest end first)",
+            "enum": [
+              "id",
+              "end_time_desc"
+            ],
+            "type": "string"
+          },
+          "page": {
+            "default": 1,
+            "description": "which page of 25 jobs, default 1",
+            "maximum": 400,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "state": {
+            "default": "ANY",
+            "description": "only jobs in this scheduler state; OTHER is any state not listed; default ANY",
+            "enum": [
+              "ANY",
+              "BOOT_FAIL",
+              "CANCELLED",
+              "COMPLETED",
+              "DEADLINE",
+              "FAILED",
+              "NODE_FAIL",
+              "OUT_OF_MEMORY",
+              "PREEMPTED",
+              "TIMEOUT",
+              "UNKNOWN",
+              "OTHER"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "attribution_list_jobs",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "jobs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "applog": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bytes": {
+                      "type": "integer"
+                    },
+                    "file_count": {
+                      "description": "regular, non-empty files directly in applog/\u003cjob_id\u003e, at most 64",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "file_count",
+                    "bytes"
+                  ],
+                  "type": "object"
+                },
+                "attempt_id": {
+                  "type": "string"
+                },
+                "cached_verdict": {
+                  "additionalProperties": false,
+                  "description": "the newest cached diagnosis; null when none",
+                  "properties": {
+                    "age_seconds": {
+                      "type": "integer"
+                    },
+                    "partial": {
+                      "type": "boolean"
+                    },
+                    "sub_domain": {
+                      "type": "string"
+                    },
+                    "terminal_state": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "terminal_state",
+                    "sub_domain",
+                    "age_seconds",
+                    "partial"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "end_time": {
+                  "type": "string"
+                },
+                "gpus_per_node": {
+                  "type": "integer"
+                },
+                "job": {
+                  "description": "the id: the job argument of the other tools",
+                  "type": "string"
+                },
+                "job_id": {
+                  "description": "the directory name under applog/ and syslog/",
+                  "type": "string"
+                },
+                "node_count": {
+                  "type": "integer"
+                },
+                "start_time": {
+                  "type": "string"
+                },
+                "state": {
+                  "description": "the scheduler state as contexts.json writes it",
+                  "type": "string"
+                },
+                "syslog": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "node_dirs_missing": {
+                      "type": "integer"
+                    },
+                    "node_dirs_present": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "node_dirs_present",
+                    "node_dirs_missing"
+                  ],
+                  "type": "object"
+                },
+                "timezone": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cached_verdict",
+                "job",
+                "job_id",
+                "attempt_id",
+                "state",
+                "start_time",
+                "end_time",
+                "timezone",
+                "syslog",
+                "applog",
+                "node_count",
+                "gpus_per_node"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "reload_failed": {
+            "type": "boolean"
+          },
+          "skipped_rows": {
+            "description": "contexts.json rows refused, by reason",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "total_matching": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jobs",
+          "skipped_rows",
+          "total_matching",
+          "page",
+          "pages",
+          "reload_failed"
+        ],
+        "type": "object"
+      },
+      "title": "List jobs"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Service status"
+      },
+      "description": "Check the local Attribution Service this server is configured for: whether it answers GET /v2/healthz, its API version from openapi.json (cached 60 s) and whether this server can use it (major version 2), and whether the listening socket belongs to the expected user. Also reports whether attribution_diagnose_job is available, running or waiting for its interval, the verdict cache, the log root's valid and skipped contexts.json rows, and this server's limits and pinned upstream release. Sends no log data and creates no Service session. Use attribution_list_jobs to find jobs.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "name": "attribution_service_status",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cache": {
+            "additionalProperties": false,
+            "properties": {
+              "budget_bytes": {
+                "description": "0 means the cache is off",
+                "type": "integer"
+              },
+              "bytes": {
+                "type": "integer"
+              },
+              "entries": {
+                "type": "integer"
+              },
+              "ttl_seconds": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "entries",
+              "bytes",
+              "budget_bytes",
+              "ttl_seconds"
+            ],
+            "type": "object"
+          },
+          "diagnose": {
+            "additionalProperties": false,
+            "properties": {
+              "available": {
+                "description": "the diagnose tools are registered (a Service is configured)",
+                "type": "boolean"
+              },
+              "available_in_seconds": {
+                "description": "0 when a new diagnosis may start now",
+                "type": "integer"
+              },
+              "interval_seconds": {
+                "type": "integer"
+              },
+              "running": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "available_in_seconds",
+              "interval_seconds",
+              "available",
+              "running"
+            ],
+            "type": "object"
+          },
+          "limits": {
+            "additionalProperties": false,
+            "properties": {
+              "call_burst": {
+                "type": "integer"
+              },
+              "call_timeout_seconds": {
+                "type": "integer"
+              },
+              "calls_per_second": {
+                "type": "integer"
+              },
+              "max_file_bytes": {
+                "type": "integer"
+              },
+              "max_job_bytes": {
+                "type": "integer"
+              },
+              "max_result_bytes": {
+                "type": "integer"
+              },
+              "request_timeout_seconds": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "max_file_bytes",
+              "max_job_bytes",
+              "request_timeout_seconds",
+              "call_timeout_seconds",
+              "calls_per_second",
+              "call_burst",
+              "max_result_bytes"
+            ],
+            "type": "object"
+          },
+          "log_root": {
+            "additionalProperties": false,
+            "properties": {
+              "reload_failed": {
+                "description": "the last reload of a changed contexts.json failed; the previous rows are still used",
+                "type": "boolean"
+              },
+              "skipped_rows": {
+                "description": "rows refused, by reason; their content is never shown",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "type": "integer"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "count"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "valid_jobs": {
+                "type": "integer"
+              },
+              "writable_warning": {
+                "description": "this process could write the log root, which it never needs",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "skipped_rows",
+              "valid_jobs",
+              "reload_failed",
+              "writable_warning"
+            ],
+            "type": "object"
+          },
+          "server": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "service_api": {
+                "description": "the Service API version this server is built against",
+                "type": "string"
+              },
+              "upstream_commit": {
+                "type": "string"
+              },
+              "upstream_tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "version",
+              "upstream_commit",
+              "service_api",
+              "upstream_tags"
+            ],
+            "type": "object"
+          },
+          "service": {
+            "additionalProperties": false,
+            "properties": {
+              "address": {
+                "description": "the configured loopback address; empty when none",
+                "type": "string"
+              },
+              "compatible": {
+                "description": "the API's major version is 2",
+                "type": "boolean"
+              },
+              "configured": {
+                "type": "boolean"
+              },
+              "error_kind": {
+                "description": "why a probe failed; empty when none did",
+                "type": "string"
+              },
+              "healthy": {
+                "description": "GET /v2/healthz answered null",
+                "type": "boolean"
+              },
+              "next_step": {
+                "description": "what to do about error_kind; empty when none",
+                "type": "string"
+              },
+              "owner_check": {
+                "description": "off, passed, failed, not_checked (nothing listened, so there was no owner to check) or unsupported",
+                "type": "string"
+              },
+              "reachable": {
+                "type": "boolean"
+              },
+              "transport": {
+                "description": "tcp (loopback), or none when no Service is configured",
+                "type": "string"
+              },
+              "version": {
+                "description": "openapi.json info.version; empty when unknown",
+                "type": "string"
+              },
+              "version_skew": {
+                "description": "the version is not the pinned 2.0.0",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "transport",
+              "address",
+              "version",
+              "owner_check",
+              "error_kind",
+              "next_step",
+              "configured",
+              "reachable",
+              "healthy",
+              "compatible",
+              "version_skew"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "log_root",
+          "server",
+          "service",
+          "cache",
+          "diagnose",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "title": "Service status"
+    }
+  ]
+}

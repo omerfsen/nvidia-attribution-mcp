@@ -16,5 +16,10 @@ Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES, licensed under the Apache Li
   local_file/__init__.py), orchestrator._build_attributor_info and _service_timezone_name, and the static
   execution context loader, at the commit above. internal/upstream/upstream.lock lists those files by blob hash.
 - lab/goldens/requirements.txt: exported from upstream's blueprint/uv.lock.
+- pkg/catalog/failures.json: upstream's failure catalog, blueprint/src/attribution_blueprint/data/failures.yml,
+  converted to JSON with its content unchanged.
+- pkg/verdict: follows upstream's taxonomy.py (the outcome table), result.py (_evidence_status),
+  orchestrator._ingestion_report, connectors/outputs/sqlite/__init__.py (_PAIR_ONLY_SYMPTOM_PREFIXES and the
+  responsible_node= marker) and webui/diagnose.py (the root-rule catalog fallback), at the commit above.
 
 The lab Service image built from these files is for local tests only and is not published.

@@ -1,0 +1,146 @@
+{
+  "attribution": {
+    "body": {
+      "verdict": {
+        "root_symptom": {
+          "symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+          "source": {
+            "observation_id": -1797475101531201290,
+            "source": "syslog",
+            "pos": 2,
+            "line": "2026-08-06T18:39:00+00:00 node-0010 kernel: NVRM: Xid (PCI:0000:84:00): 79,",
+            "rule": "known-xid-event",
+            "time": "2026-08-06T18:39:00Z"
+          },
+          "catalog_id": "xid-79"
+        },
+        "attribution_outcome": "Fail InfraHW",
+        "detail": "Known HW Cause - Node",
+        "terminal_states": [
+          "Fail"
+        ],
+        "failure_domains": [
+          "InfraHW"
+        ],
+        "cancellation_actors": [],
+        "uncertainty_type": null,
+        "decision_graph": {
+          "nodes": [
+            {
+              "node_id": "ext_0",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0010",
+              "symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+              "rule_name": "known-xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T18:39:00+00:00 node-0010 kernel: NVRM: Xid (PCI:0000:84:00): 79,",
+              "line_num": 2,
+              "timestamp": "2026-08-06T18:39:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_1",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0010",
+              "symptom": "Off the Bus-off-the-bus : ['79']",
+              "rule_name": "xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T18:39:00+00:00 node-0010 kernel: NVRM: Xid (PCI:0000:84:00): 79,",
+              "line_num": 2,
+              "timestamp": "2026-08-06T18:39:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_2",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+              "rule_name": "known-xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T18:39:00+00:00 node-0010 kernel: NVRM: Xid (PCI:0000:84:00): 79,",
+              "line_num": 2,
+              "timestamp": "2026-08-06T18:39:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "outcome_workload-0010",
+              "node_type": "OUTCOME",
+              "hostname": null,
+              "symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+              "rule_name": "symptom_to_outcome",
+              "action": "MATCHED",
+              "reason": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS → Fail InfraHW",
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            }
+          ],
+          "edges": [
+            {
+              "parent_id": "ext_0",
+              "child_id": "outcome_workload-0010",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_2",
+              "child_id": "outcome_workload-0010",
+              "edge_type": "MATCHES"
+            }
+          ]
+        }
+      },
+      "symptoms": {
+        "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS": [
+          {
+            "type": "NodeSource",
+            "node": "node-0010",
+            "status": "bad",
+            "source": {
+              "observation_id": -1797475101531201290,
+              "source": "syslog",
+              "pos": 2,
+              "line": "2026-08-06T18:39:00+00:00 node-0010 kernel: NVRM: Xid (PCI:0000:84:00): 79,",
+              "rule": "known-xid-event",
+              "time": "2026-08-06T18:39:00Z"
+            }
+          }
+        ]
+      },
+      "observation_context": [
+        -1797475101531201290,
+        5868335059547902518
+      ],
+      "collectors": {
+        "nccl_version": "NA",
+        "cuda_version": "NA",
+        "watchdog_error_time": null,
+        "watchdog_timeout_seconds": null,
+        "runtime_args": "{}",
+        "bad_pairs": "",
+        "nvrx_straggler": {},
+        "megatron_straggler": {},
+        "xid_pci_mappings": "{\"XID-79\": \"node-0010:0000:84:00\"}",
+        "recovery_actions": "RESTART_BM",
+        "investigatory_actions": "TBD"
+      },
+      "model_type": "AttributionResponseV2"
+    }
+  },
+  "observations": [
+    {
+      "id": 5868335059547902518,
+      "accepted": 4,
+      "status": 201
+    },
+    {
+      "id": -1797475101531201290,
+      "accepted": 3,
+      "status": 201
+    }
+  ],
+  "version": "2.0.0"
+}

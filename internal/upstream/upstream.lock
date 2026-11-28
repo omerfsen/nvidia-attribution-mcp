@@ -15,3 +15,8 @@ d334360b45ace1aa52c5f570fef96c84687bf066  blueprint/src/attribution_blueprint/mc
 5d4efe22a19f41d7ea20b795dde05227b1248f35  blueprint/tests/connectors/logs/local_file/test_connector.py
 e66c3439aad8e504bcd5ef225c3a6a1a5f352a3b  service/service-app/openapi.json
 f2fe2a4e517e0ad8ca77040e2888e8c335f4da13  blueprint/uv.lock
+1a9a94b2c21206af55b2767695daeb0e783416ae  blueprint/src/attribution_blueprint/taxonomy.py
+620ef71eb2de6aeef7b602e81bf0b12dedf6eb70  blueprint/src/attribution_blueprint/data/failures.yml
+0779d7c20e887c5f7b4a10c0f1aeb505083392b9  blueprint/src/attribution_blueprint/webui/diagnose.py
+dd1eb692598770d577efd348445f8cebb8595442  blueprint/src/attribution_blueprint/connectors/outputs/sqlite/__init__.py
+1c7e22947e388e41c48828810d57a188250d119e  blueprint/src/attribution_blueprint/result.py

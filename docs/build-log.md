@@ -621,3 +621,133 @@ was checked against the code first; all were real.
   `pkg/logroot` `-count=5` on tmpfs: pass.
 - `make lab-up`, `make lab-core`, `make lab-down`: workload-0001, 0004, 0010 and 0100 pass through the real
   Service; container and network removed.
+
+## Step 2: Tools (2026-11-28)
+
+The verdict projector, the seven tools of section A, the server over stdio, the generated tool docs and the
+unit tests over an in-memory MCP session with a fake Service.
+
+### What was built
+
+- `pkg/output`: `Clean`, `Cut` and `Fence` from health-validation's pkg/output, with this design's marker
+  (`untrusted-text-` and 8 random hex characters per call). Tab is kept, other C0/C1 controls, DEL, bidi and
+  zero-width characters, line and paragraph separators and private-use characters are dropped. Anything that
+  looks like a marker inside fenced text (any case, any hex) is replaced, so text can neither close its fence nor
+  open a fake one.
+- `pkg/catalog`: the pinned `failures.yml` converted to `failures.json` (embedded) and `enums_gen.go`
+  (category, likely owner, severity, operational state incl. `not_declared`). `make docs` regenerates both from
+  the verified tree; the generator refuses an unknown YAML key and checks the blob hash against
+  `upstream.lock`. 378 entries, all `verified`. `Ref` is the one catalog shape every tool uses. The web UI's one
+  root-rule fallback (`UnsquashfsWriteFailed` to `pyxis-couldnt-start-container`) is kept.
+- `pkg/verdict`: `Decode` (strict AttributionResponseV2), the 13-row taxonomy, and `Project`, the one projector.
+  Both tools that show a diagnosis render the same cached `View`.
+  - Decode: model_type, outcome, non-empty terminal_states, the symptoms object and the observation_context
+    array are required; every ID and position must be a bare int64 (a quoted number, a float or an exponent
+    fails); enum values outside the pinned openapi.json become `unknown` with `unknown_enum`.
+  - `responsible_nodes`: bad NodeSource sites on job nodes only, minus `Call to ibv_modify_qp failed`; the row's
+    spelling of the node. `log_text_node_hints`: the `responsible_node=` marker in a bad resourceless site's line,
+    job nodes only. Anything outside the job adds `node_outside_job`.
+  - `node_pairs`: `collectors.bad_pairs` items matched strictly against the pinned library's
+    `_format_bad_pair` repr; IPs and devices are dropped; an unreadable item adds `node_pairs_unparsed`.
+  - `file_ref`: the server reads the cited windows again through the hash check
+    (`entries.EntryLines`, same splitting and entry cap as the connector) and maps (observation, pos) to a 1-based
+    line; the line must contain the site's `line` text, else null and `evidence_line_unmapped`. A source that is
+    not one of this server's files (slurm_info) gets null with no caveat.
+  - Evidence: upstream's `_ingestion_report` per requested source and `_evidence_status`, then lowered to
+    partial when this server skipped (a loss kind) or cut a file, or the Service ran out of storage.
+- `pkg/server`: protocol.go from health-validation (null arguments, panics, parse errors, cancelled replies,
+  resources/prompts not found); the tool literals with all four hints written in place; explicit capabilities
+  (`{"tools":{}}`); the 10/s burst 20 call limiter; single-flight diagnose (refused, not queued) with the interval
+  limiter on cache misses only; the in-memory cache (64 MiB, 30 min TTL, views only, 8 MiB per view); one audit
+  line per diagnose attempt, refusals included; handlers follow the server-wide shutdown context with its cause,
+  so svcclient gives an in-flight POST the shutdown grace.
+- `cmd/nvidia-attribution-mcp`: now runs the server on stdio. `-h` (the credential claim comes from
+  `server.CredentialClaim`), `-v` (version, Service API, upstream commit), `-d`, and one startup line on stderr.
+  SIGTERM, SIGINT and stdin EOF cancel with `svcclient.ErrShutdown`; the process then waits up to 16 s
+  (10 s grace, 5 s DELETE, 1 s spare) for a running diagnosis.
+- `pkg/logroot/glance.go`: the cheap look list_jobs needs (one listing of each job's applog and syslog
+  directory, through the same Lstat-then-open checks).
+- `pkg/entries`: `EntryLines`; the connector now takes a `WindowReader` interface so tests can count reads.
+- Docs: `docs/tools.json` and `docs/tools.md`, generated with a Service configured; `make docs`.
+- `testdata/scenarios/`: 15 cases, each `contexts.json`, `logs/` (or `setup.json` `corpus_logs`),
+  `service.json`, `calls.json`, `expected.json`. A new case needs no code. Six are recorded from the real lab
+  Service (`make lab-record`, tests/lab/record_test.go): workload-0001, 0004, 0010, 0100 (the representative jobs),
+  0069 (pair-only root, bad_pairs) and 0079 (blame only through the marker). Nine are written by hand: XID 79 on a
+  host log, pass with evidence, pass without logs, injection (fence closers, ANSI, bidi, zero-width, an unknown
+  outcome and enums, a node outside the job, a catalog ID that does not exist), partial evidence, session lost,
+  storage full, a duplicate file, and an all-empty fixture that calls all seven tools.
+
+### Facts found, failures and dead ends
+
+- **Recorded verdicts agree with upstream's manifest** for all six jobs: outcome and root symptom equal
+  `sample-jobs.json`; root `file_ref` resolves to the manifest's `evidence_path` file; responsible nodes equal the
+  manifest for 0001, 0004, 0010 and 0100 and are `[]` for 0069. For 0079 upstream's method names `node-0079` from
+  the marker; here responsible_nodes is `[]` and `log_text_node_hints` is `["node-0079"]`, as decision 4 asks.
+- **pos is 1-based** on these six real replies: with `PosBase = 1` every root and site line maps and contains the
+  cited text. The e2e marker check is still the place to pin it over all 118 jobs.
+- **The Service names a catalog entry the pinned catalog lacks:** workload-0079's root has
+  `catalog_id: "local-catastrophic-error"`, which is not in failures.yml at the same commit. The result says
+  `catalog_entry_missing` and `catalog: null`. Candidate upstream finding only; nothing filed (decision 7).
+- **The SDK re-marshals structured output through a map**, so result keys come out sorted and `<` comes out as its six-character JSON unicode escape.
+  The 64 KiB cap is measured on that same encoding (`json.Marshal`).
+- **The SDK validates output against the output schema**, and a failure is a protocol error, not isError. Output
+  schemas are therefore left as inferred (no enums added to them); enum values are in the descriptions.
+- **jsonschema-go writes `additionalProperties: {"not": {}}` as `false`** in the published schema.
+- **A quick stdin EOF drops replies:** a client that writes requests and closes stdin at once gets only the parse
+  errors; with stdin held open every request is answered. Same as the sibling servers; noted for the e2e stage.
+- **A Python check run from inside the verified tree** (`lab/service/.work/src/.../attribution_blueprint`)
+  imported upstream's `types.py` in place of the standard library's and wrote one `__pycache__` there. Removed;
+  checks of upstream files are now run with `python3 -I` from the repository root only. The upstream clone was not
+  touched.
+- The tests found two of this stage's own shape bugs before they shipped: `files` was an integer in
+  `row.applog` and an array in `applog_dir`, and `job`, `applog`, `nodes`, `sources` and `root_symptom` each had two
+  shapes across tools. Renamed: `file_count`, `row`, `applog_dir`, `node_dirs`, `evidence.by_source`,
+  `root_symptom_name`. `TestNoKeyHasTwoShapes` now walks every result of every scenario.
+- Mutations, one at a time, each caught: marker fed into blame, a nil `log_text_node_hints`, unfenced detail,
+  single flight removed (panics on the double unlock), a hint left out of a literal, the file_ref line check
+  removed, the `file_count` key clash, default SDK capabilities, and the partial rule for an empty delivery
+  (caught only by the verdict table; in the server it is also covered by the `no_entries_accepted` warning).
+
+### Deviations from the design, with reasons
+
+- **`partial`** means evidence this server had did not all reach the Service: a warning other than an empty file
+  or a writable directory, a loss caveat, or a source whose sent observations did not all land. A job with no logs
+  at all is not partial: `evidence.status` says `none` and the caveats say the rest. A failed DELETE leaves the
+  verdict whole and shows as `session.deleted: pending`.
+- **`evidence.status` follows upstream exactly**, so a job whose syslog directory is missing is `partial` (the
+  syslog report is `empty`), as the Blueprint would report it.
+- **Keys renamed** where B7 reused one key for two shapes (above); `catalog` in list_failures is
+  `catalog_source`.
+- **Chain edges use the global node index**, not page-local indexes, so an edge between two pages can still be
+  written; Service node IDs are never shown.
+- **The version check runs before the cache lookup** (B3 has it after): the Service version is part of the cache
+  key. It is one cached GET.
+- **`owner_check: not_checked`** when nothing listens on the port (the value set was off, passed, failed,
+  unsupported, and "failed" read like a squatter). Closes the item left open in step 1.
+- **Caveat `node_pairs_unparsed`** added; **warnings `not_sent` and `no_entries_accepted`** added;
+  **`text_truncated`** flags a fenced value cut to 300 bytes.
+- **CACHE_MIB=0** turns the cache off, so every diagnosis runs, `not_cached` is a caveat and the chain tool has
+  nothing to read.
+- **Catalog text is cleaned but not fenced:** it is compiled in from the pinned commit, not written by a tenant or
+  the Service.
+- `stage_counts` is an array of `{stage, count}`, not an object, so it is a collection like the others.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`)
+
+- `make lint`: gofmt clean, `go vet` clean (also `-tags lab` and `GOOS=linux GOARCH=amd64`), golangci-lint
+  `0 issues`.
+- `make test`: every package passes (`pkg/server` about 7 s, `pkg/svcclient` and `pkg/entries` about 6 s each).
+- `make docs` twice: no diff.
+- `make lab-up`, `make lab-record`, `make lab-down`: six corpus jobs recorded through the real Service, all
+  sessions deleted, container and network removed.
+- The binary by hand over stdio: initialize, tools/list (five tools with no Service), a call with null arguments,
+  a hostile job id refused by the schema, a non-JSON line answered with -32700; the startup line on stderr.
+- Not run: the race detector (the build machine's address space), the real-Service e2e through the binary and the
+  raw wire test (next stages).
+
+### Left open
+
+- The e2e suite through the binary, the raw wire test, evals, the permission manifest (`deploy/compose.yaml`) and
+  the test that the client sends only its six pairs from that manifest.
+- README, AGENTS.md, SECURITY.md, docs/security.md, docs/mcp-standards.md, server.json and the skill.
+- `docs/design.md` is still untracked.

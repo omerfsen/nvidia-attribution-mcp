@@ -1,0 +1,4 @@
+[
+  {"tool": "attribution_diagnose_job", "arguments": {"job": "job-lost"}},
+  {"tool": "attribution_get_symptom_chain", "arguments": {"job": "job-lost"}}
+]

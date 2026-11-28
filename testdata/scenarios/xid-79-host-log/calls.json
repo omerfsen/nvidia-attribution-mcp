@@ -1,0 +1,7 @@
+[
+  {"tool": "attribution_describe_job", "arguments": {"job": "job-xid"}},
+  {"tool": "attribution_diagnose_job", "arguments": {"job": "job-xid"}},
+  {"tool": "attribution_diagnose_job", "arguments": {"job": "job-xid", "include_demoted": true}},
+  {"tool": "attribution_get_symptom_chain", "arguments": {"job": "job-xid"}},
+  {"tool": "attribution_list_jobs", "arguments": {}}
+]

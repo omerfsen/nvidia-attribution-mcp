@@ -12,15 +12,19 @@ GOPAR := -p 2
 GOLANGCI_LINT := $(HOME)/go/bin/golangci-lint
 PYTHON := lab/.venv/bin/python
 
-.PHONY: help build vet lint test lab-core goldens-setup goldens lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus \
+.PHONY: help build vet lint test docs scenarios lab-core lab-record goldens-setup goldens lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus \
 	lab-corpus-verify
 
 help:
 	@echo "  make build              build $(BINARY), static, CGO_ENABLED=0"
 	@echo "  make vet                go vet"
 	@echo "  make lint               gofmt, go vet, and golangci-lint when $(GOLANGCI_LINT) exists"
-	@echo "  make test               unit tests, parity goldens included; no Service needed"
+	@echo "  make test               unit tests, parity and scenario goldens included; no Service needed"
+	@echo "  make docs               rewrite docs/tools.json and docs/tools.md from the server, and the catalog"
+	@echo "                          (pkg/catalog/failures.json, enums_gen.go) from the pinned failures.yml (lab-fetch first)"
+	@echo "  make scenarios          rewrite testdata/scenarios/*/expected.json; read the diff before committing"
 	@echo "  make lab-core           the core packages against the running lab Service (make lab-up first)"
+	@echo "  make lab-record         record testdata/scenarios/corpus-*/ from the running lab Service, then make scenarios"
 	@echo "  make goldens-setup      create lab/.venv (CPython 3.12 by uv, hashed requirements; uses the network)"
 	@echo "  make goldens            lab-fetch, then rewrite testdata/goldens with the pinned Blueprint"
 	@echo "  make lab-fetch          fetch the pinned upstream tree into lab/service/.work/src and verify its SHA and tree"
@@ -50,11 +54,25 @@ lint: vet
 test:
 	$(GO) test $(GOPAR) -count=1 ./...
 
+# The catalog first: the tool schemas take their enums from it.
+docs:
+	$(GO) test $(GOPAR) -count=1 ./pkg/catalog/ -run 'TestFailuresJSONMatchesThePinnedCatalog|TestGeneratedEnumsMatchTheCatalog' -update
+	$(GO) test $(GOPAR) -count=1 ./pkg/server/ -run TestToolDocsMatchTheServer -update
+
+scenarios:
+	$(GO) test $(GOPAR) -count=1 ./pkg/server/ -run TestScenarios -update-scenarios
+
 # The core packages (log root, connector, Service client) against the running lab Service
 # (make lab-up): the representative corpus jobs, checked against the manifest.
 lab-core:
 	$(GO) vet -tags lab ./tests/lab/
 	LAB_PORT=$${LAB_PORT:-18000} $(GO) test -tags lab -count=1 -v ./tests/lab/
+
+# Recordings of corpus jobs through the real lab Service (make lab-up first), replayed by the
+# unit tests with the fake Service.
+lab-record:
+	LAB_PORT=$${LAB_PORT:-18000} $(GO) test -tags lab -count=1 -v -run TestRecordCorpusScenarios ./tests/lab/ -record
+	$(MAKE) scenarios
 
 goldens-setup:
 	lab/goldens/setup.sh

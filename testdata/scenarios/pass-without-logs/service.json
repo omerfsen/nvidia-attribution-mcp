@@ -1,0 +1,12 @@
+{
+  "create": {},
+  "attribution": {"body": {
+    "model_type": "AttributionResponseV2",
+    "verdict": {"root_symptom": null, "attribution_outcome": "Pass", "detail": "Pass", "terminal_states": ["Pass"],
+      "failure_domains": [], "cancellation_actors": [], "uncertainty_type": null,
+      "decision_graph": {"nodes": [{"node_id": "outcome_q", "node_type": "OUTCOME", "hostname": null, "symptom": "",
+        "rule_name": "symptom_to_outcome", "action": "MATCHED", "reason": "COMPLETED -> Pass", "datum": null,
+        "line_num": null, "timestamp": null, "obs_source": null}], "edges": []}},
+    "symptoms": {}, "observation_context": [], "collectors": {}
+  }}
+}

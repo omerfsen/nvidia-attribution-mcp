@@ -1,0 +1,137 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-dup"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "workload_logs_only",
+          "by_source": [
+            {
+              "bytes_sent": 368,
+              "entries_accepted": 2,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 2,
+              "observations_duplicate": 1,
+              "observations_failed": 0,
+              "observations_sent": 2,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 0,
+              "entries_accepted": 0,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 0,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 0,
+              "skipped": [],
+              "source": "syslog",
+              "status": "empty"
+            }
+          ],
+          "status": "partial",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-dup",
+        "log_text_node_hints": [],
+        "node_pairs": [
+          {
+            "dst_node": "node-a",
+            "src_node": "node-a"
+          }
+        ],
+        "partial": false,
+        "responsible_nodes": [],
+        "root_symptom": {
+          "catalog": null,
+          "file_ref": {
+            "file": "rank0.log",
+            "file_index": 0,
+            "line": 1,
+            "node": null,
+            "node_index": null,
+            "source": "applog"
+          },
+          "node": "node-a",
+          "rule": "ibv-modify-qp",
+          "source": "applog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+          "time": null
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "rank0.log",
+                  "file_index": 0,
+                  "line": 1,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "node",
+                "node": "node-a",
+                "rule": "ibv-modify-qp",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail InfraHW",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eNetwork\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "InfraHW"
+          ],
+          "sub_domain": "hardware",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

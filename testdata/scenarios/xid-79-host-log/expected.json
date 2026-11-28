@@ -1,0 +1,549 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-xid"
+      },
+      "result": {
+        "applog_dir": {
+          "files": [
+            {
+              "cut": false,
+              "index": 0,
+              "name": "application.log",
+              "size": 70,
+              "window_bytes": 70
+            }
+          ],
+          "present": true,
+          "skipped": []
+        },
+        "node_dirs": [
+          {
+            "dir": "present",
+            "files": [
+              {
+                "cut": false,
+                "index": 0,
+                "name": "messages",
+                "size": 160,
+                "window_bytes": 160
+              }
+            ],
+            "index": 0,
+            "name": "node-a",
+            "skipped": []
+          },
+          {
+            "dir": "missing",
+            "files": [],
+            "index": 1,
+            "name": "node-b",
+            "skipped": []
+          }
+        ],
+        "node_page": 1,
+        "node_pages": 1,
+        "partial": false,
+        "predicted_evidence": "workload_and_host_logs",
+        "row": {
+          "applog": {
+            "bytes": 70,
+            "file_count": 1
+          },
+          "attempt_id": "0",
+          "cached_verdict": null,
+          "cancelled_by_present": false,
+          "end_time": "2026-08-06T19:00:00Z",
+          "failed_node": null,
+          "gpu_count": null,
+          "gpus_per_node": 8,
+          "gpus_per_node_source": "row",
+          "job": "job-xid",
+          "job_id": "job-xid",
+          "node_count": 2,
+          "scheduler": "sent",
+          "scheduler_name": "slurm",
+          "start_time": "2026-08-06T18:00:00Z",
+          "state": "FAILED",
+          "syslog": {
+            "node_dirs_missing": 1,
+            "node_dirs_present": 1
+          },
+          "time_limit": null,
+          "timezone": "UTC",
+          "timezone_source": "derived",
+          "workload_framework": "pytorch",
+          "workload_type": "slurm"
+        },
+        "totals": {
+          "bytes_to_send": 230,
+          "files_to_send": 2,
+          "over_job_cap": 0
+        },
+        "warnings": [],
+        "warnings_total": 0
+      },
+      "tool": "attribution_describe_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-xid"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "host_logs",
+          "by_source": [
+            {
+              "bytes_sent": 200,
+              "entries_accepted": 3,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 494,
+              "entries_accepted": 2,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "complete",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-xid",
+        "log_text_node_hints": [],
+        "node_pairs": [],
+        "partial": false,
+        "responsible_nodes": [
+          "node-a"
+        ],
+        "root_symptom": {
+          "catalog": {
+            "category": "gpu",
+            "id": "xid-79",
+            "likely_owner": "infrastructure",
+            "operational_state": "drain",
+            "remediation_actions": [
+              "reset_gpu",
+              "service_required"
+            ],
+            "severity": "critical",
+            "title": "XID 79",
+            "verification": "verified"
+          },
+          "file_ref": {
+            "file": "messages",
+            "file_index": 0,
+            "line": 2,
+            "node": "node-a",
+            "node_index": 0,
+            "source": "syslog"
+          },
+          "node": "node-a",
+          "rule": "known-xid-event",
+          "source": "syslog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e",
+          "time": "2026-08-06T18:39:00Z"
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "messages",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": "node-a",
+                  "node_index": 0,
+                  "source": "syslog"
+                },
+                "kind": "node",
+                "node": "node-a",
+                "rule": "known-xid-event",
+                "source": "syslog",
+                "status": "bad",
+                "time": "2026-08-06T18:39:00Z"
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail InfraHW",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eKnown HW Cause - Node\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "InfraHW"
+          ],
+          "sub_domain": "hardware",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "include_demoted": true,
+        "job": "job-xid"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "host_logs",
+          "by_source": [
+            {
+              "bytes_sent": 200,
+              "entries_accepted": 3,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 494,
+              "entries_accepted": 2,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "complete",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-xid",
+        "log_text_node_hints": [],
+        "node_pairs": [],
+        "partial": false,
+        "responsible_nodes": [
+          "node-a"
+        ],
+        "root_symptom": {
+          "catalog": {
+            "category": "gpu",
+            "id": "xid-79",
+            "likely_owner": "infrastructure",
+            "operational_state": "drain",
+            "remediation_actions": [
+              "reset_gpu",
+              "service_required"
+            ],
+            "severity": "critical",
+            "title": "XID 79",
+            "verification": "verified"
+          },
+          "file_ref": {
+            "file": "messages",
+            "file_index": 0,
+            "line": 2,
+            "node": "node-a",
+            "node_index": 0,
+            "source": "syslog"
+          },
+          "node": "node-a",
+          "rule": "known-xid-event",
+          "source": "syslog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e",
+          "time": "2026-08-06T18:39:00Z"
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": true,
+          "deleted": "not_created",
+          "opened": false
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "messages",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": "node-a",
+                  "node_index": 0,
+                  "source": "syslog"
+                },
+                "kind": "node",
+                "node": "node-a",
+                "rule": "known-xid-event",
+                "source": "syslog",
+                "status": "bad",
+                "time": "2026-08-06T18:39:00Z"
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e"
+          },
+          {
+            "bad_sites": 0,
+            "demoted_sites": 1,
+            "root": false,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "application.log",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "resourceless",
+                "node": null,
+                "rule": "cuda-launch-failure",
+                "source": "applog",
+                "status": "interesting",
+                "time": null
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eCUDA unspecified launch failure\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 2,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail InfraHW",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eKnown HW Cause - Node\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "InfraHW"
+          ],
+          "sub_domain": "hardware",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-xid"
+      },
+      "result": {
+        "available": true,
+        "caveats": [],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [
+          {
+            "child": 2,
+            "parent": 1,
+            "type": "REMOVES"
+          },
+          {
+            "child": 3,
+            "parent": 0,
+            "type": "MATCHES"
+          }
+        ],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-xid",
+        "nodes": [
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "messages",
+              "file_index": 0,
+              "line": 2,
+              "node": "node-a",
+              "node_index": 0,
+              "source": "syslog"
+            },
+            "index": 0,
+            "node": "node-a",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "known-xid-event",
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e",
+            "time": "2026-08-06T18:39:00Z"
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 2,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 1,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "cuda-launch-failure",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCUDA unspecified launch failure\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "REMOVED",
+            "file_ref": null,
+            "index": 2,
+            "node": null,
+            "node_type": "FILTER",
+            "reason": "\u003cuntrusted-text-00000000\u003ean Xid explains it\u003c/untrusted-text-00000000\u003e",
+            "rule": "demote-cuda-after-xid",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCUDA unspecified launch failure\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "MATCHED",
+            "file_ref": null,
+            "index": 3,
+            "node": null,
+            "node_type": "OUTCOME",
+            "reason": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS -\u003e Fail InfraHW\u003c/untrusted-text-00000000\u003e",
+            "rule": "symptom_to_outcome",
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          }
+        ],
+        "nodes_total": 4,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [
+          0,
+          3
+        ],
+        "root_symptom_name": "\u003cuntrusted-text-00000000\u003eXID-79-GPU_HAS_FALLEN_OFF_THE_BUS\u003c/untrusted-text-00000000\u003e",
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [
+          {
+            "count": 2,
+            "stage": "EXTRACTION"
+          },
+          {
+            "count": 1,
+            "stage": "FILTER"
+          },
+          {
+            "count": 1,
+            "stage": "OUTCOME"
+          }
+        ],
+        "sub_domain": "hardware",
+        "terminal_state": "fail",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    },
+    {
+      "arguments": {},
+      "result": {
+        "jobs": [
+          {
+            "applog": {
+              "bytes": 70,
+              "file_count": 1
+            },
+            "attempt_id": "0",
+            "cached_verdict": {
+              "age_seconds": 0,
+              "partial": false,
+              "sub_domain": "hardware",
+              "terminal_state": "fail"
+            },
+            "end_time": "2026-08-06T19:00:00Z",
+            "gpus_per_node": 8,
+            "job": "job-xid",
+            "job_id": "job-xid",
+            "node_count": 2,
+            "start_time": "2026-08-06T18:00:00Z",
+            "state": "FAILED",
+            "syslog": {
+              "node_dirs_missing": 1,
+              "node_dirs_present": 1
+            },
+            "timezone": "UTC"
+          }
+        ],
+        "page": 1,
+        "pages": 1,
+        "reload_failed": false,
+        "skipped_rows": [],
+        "total_matching": 1
+      },
+      "tool": "attribution_list_jobs",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

@@ -12,22 +12,27 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Package main is the nvidia-attribution-mcp binary. At this stage it checks the settings,
-// opens the log root and, when a Service is configured, probes it, then exits: the MCP
-// tools over stdio are the next stage.
+// Package main is the nvidia-attribution-mcp binary: an MCP server over stdio for the NVIDIA
+// Attribution Service.
 package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"runtime/debug"
+	"time"
 	_ "time/tzdata" // IANA zones for contexts.json timezones, also on distroless
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/catalog"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/server"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/settings"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 )
@@ -35,11 +40,15 @@ import (
 // Populated during the build.
 var version = "dev"
 
+// How long the process waits, after stdin closes or a signal, for a running diagnosis: the
+// in-flight POST's shutdown grace, then the DELETE's own timeout, then a second to spare.
+const shutdownWait = svcclient.ShutdownGrace + svcclient.DeleteTimeout + time.Second
+
 const usage = `nvidia-attribution-mcp: an MCP server for the NVIDIA Attribution Service.
 
-This build has the core only: it checks the settings, opens the log root and, when
-ATTRIBUTION_MCP_SERVICE_URL is set, probes the Service, then exits. The MCP tools over
-stdio are not built yet.
+It speaks MCP over stdin and stdout, so an MCP client starts it. Run by hand, it logs one
+line to stderr and then waits for a client: press Ctrl-C to stop it (a second Ctrl-C ends
+it at once).
 
 Usage:
   nvidia-attribution-mcp [flags]
@@ -52,18 +61,20 @@ Flags:
 Environment:
   ATTRIBUTION_MCP_LOG_ROOT                   required: the log root (contexts.json, applog/, syslog/)
   ATTRIBUTION_MCP_GPUS_PER_NODE              1-64, rank width for rows without gpus_per_node
-  ATTRIBUTION_MCP_SERVICE_URL                http://127.0.0.1:<port> or http://[::1]:<port>
+  ATTRIBUTION_MCP_SERVICE_URL                http://127.0.0.1:<port> or http://[::1]:<port>; when set,
+                                             attribution_diagnose_job and attribution_get_symptom_chain
+                                             are registered (clients confirm each diagnosis)
   ATTRIBUTION_MCP_SERVICE_UID                the user that must own the Service's listening socket
-  ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS  1-3600 (default 10)
+  ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS  1-3600 (default 10), between new diagnoses
   ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS    10-600 (default 60), each Service request
   ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS       30-1800 (default 300), a whole diagnosis
   ATTRIBUTION_MCP_MAX_FILE_MIB               1-64 (default 8), tail window per file; a window that
                                              encodes over 48 MiB is skipped whole (too_large_encoded),
                                              which ordinary logs can reach from about 16 MiB
   ATTRIBUTION_MCP_MAX_JOB_MIB                1-512 (default 64), total per diagnosis
-  ATTRIBUTION_MCP_CACHE_MIB                  0-256 (default 64)
+  ATTRIBUTION_MCP_CACHE_MIB                  0-256 (default 64), verdict cache; 0 turns it off
 
-Credentials: none. The server sends no Authorization or Cookie header, ever.
+` + server.CredentialClaim + `
 `
 
 func main() {
@@ -72,7 +83,7 @@ func main() {
 		os.Exit(exitCode)
 	}
 
-	if err := run(debugLog, os.Environ(), os.Stderr); err != nil {
+	if err := run(debugLog, os.Environ(), os.Stdin, os.Stdout, os.Stderr); err != nil {
 		slog.Error("stopped", "error", err)
 		os.Exit(1)
 	}
@@ -107,7 +118,8 @@ func parseFlags(args []string, stdout, stderr io.Writer) (debugLog bool, exitCod
 		_, _ = fmt.Fprint(stdout, usage)
 		return false, 0, true
 	case showVersion:
-		_, _ = fmt.Fprintln(stdout, buildVersion())
+		_, _ = fmt.Fprintf(stdout, "%s (Attribution Service API %s, upstream %s)\n", buildVersion(),
+			svcclient.PinnedVersion, catalog.UpstreamCommit[:8])
 		return false, 0, true
 	}
 
@@ -124,7 +136,7 @@ func buildVersion() string {
 	return version
 }
 
-func run(debugLog bool, environ []string, stderr io.Writer) error {
+func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCloser, stderr io.Writer) error {
 	level := slog.LevelInfo
 	if debugLog {
 		level = slog.LevelDebug
@@ -135,7 +147,7 @@ func run(debugLog bool, environ []string, stderr io.Writer) error {
 	slog.SetDefault(logger)
 
 	if os.Geteuid() == 0 {
-		return fmt.Errorf("refusing to run as root; run as an unprivileged user such as 65532")
+		return errors.New("refusing to run as root; run as an unprivileged user such as 65532")
 	}
 
 	s, err := settings.Load(environ)
@@ -151,27 +163,55 @@ func run(debugLog bool, environ []string, stderr io.Writer) error {
 	}
 	defer func() { _ = root.Close() }()
 
-	index, _ := root.Index()
-	attributes := []any{
-		"version", buildVersion(), "valid_jobs", len(index.Rows), "skipped_rows", index.SkippedReasons(),
-		"log_root_writable_warning", root.WritableWarning, "service_configured", s.ServiceConfigured(),
-	}
+	var client *svcclient.Client
 
 	if s.ServiceConfigured() {
-		client, err := svcclient.New(svcclient.Config{
+		client, err = svcclient.New(svcclient.Config{
 			Host: s.ServiceHost, Port: s.ServicePort, OwnerUID: s.ServiceUID, RequestTimeout: s.RequestTimeout,
 			CallTimeout: s.CallTimeout, UserAgent: "nvidia-attribution-mcp/" + buildVersion(),
 		})
 		if err != nil {
 			return err
 		}
-
-		status := client.Status(context.Background())
-		attributes = append(attributes, "service_reachable", status.Reachable, "service_version", status.Version,
-			"service_compatible", status.Compatible, "owner_check", status.OwnerCheck, "service_error", status.ErrorKind)
 	}
 
-	logger.Info("core checks done; the MCP tools are not built in this version", attributes...)
+	// SIGTERM and SIGINT cancel this with svcclient.ErrShutdown, and so does stdin closing
+	// below. Handlers follow it: on stdio the SDK waits for running handlers but does not
+	// cancel them.
+	shutdown, cancelShutdown, stop := svcclient.WithShutdown(context.Background())
+	defer stop()
 
-	return nil
+	mcpServer := server.New(shutdown, server.Config{
+		Settings: s, Version: buildVersion(), WritableWarning: root.WritableWarning,
+	}, root, client, logger)
+
+	index, _ := root.Index()
+	address := ""
+
+	if client != nil {
+		address = client.Config().Address()
+	}
+
+	logger.Info("started: waiting for an MCP client on stdin (see --help)",
+		"version", buildVersion(), "valid_jobs", len(index.Rows), "skipped_rows", index.SkippedReasons(),
+		"service", address, "diagnose_tools", client != nil, "owner_check", s.ServiceUID != nil,
+		"log_root_writable_warning", root.WritableWarning)
+
+	runErr := mcpServer.MCP().Run(shutdown, &server.StdioTransport{Reader: stdin, Writer: stdout, Logger: logger})
+
+	cancelShutdown(svcclient.ErrShutdown)
+
+	waitCtx, cancel := context.WithTimeout(context.Background(), shutdownWait)
+	defer cancel()
+
+	if waitErr := mcpServer.Wait(waitCtx); waitErr != nil {
+		return waitErr
+	}
+
+	if runErr == nil || errors.Is(runErr, context.Canceled) || errors.Is(runErr, mcp.ErrConnectionClosed) ||
+		errors.Is(runErr, io.EOF) {
+		return nil
+	}
+
+	return runErr
 }

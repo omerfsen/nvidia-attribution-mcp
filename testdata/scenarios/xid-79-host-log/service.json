@@ -1,0 +1,50 @@
+{
+  "create": {},
+  "observations": [{"accepted": 3}, {"accepted": 2}],
+  "attribution": {"body": {
+    "model_type": "AttributionResponseV2",
+    "verdict": {
+      "root_symptom": {"symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS", "catalog_id": "xid-79",
+        "source": {"observation_id": 1002, "source": "syslog", "pos": 2, "rule": "known-xid-event",
+          "time": "2026-08-06T18:39:00Z",
+          "line": "2026-08-06T18:39:00+00:00 node-a kernel: NVRM: Xid (PCI:0000:84:00): 79, GPU has fallen off the bus."}},
+      "attribution_outcome": "Fail InfraHW", "detail": "Known HW Cause - Node", "terminal_states": ["Fail"],
+      "failure_domains": ["InfraHW"], "cancellation_actors": [], "uncertainty_type": null,
+      "decision_graph": {
+        "nodes": [
+          {"node_id": "ext_0", "node_type": "EXTRACTION", "hostname": "node-a", "symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+           "rule_name": "known-xid-event", "action": "CREATED", "reason": null, "datum": "secret datum",
+           "line_num": 2, "timestamp": "2026-08-06T18:39:00+00:00", "obs_source": "syslog"},
+          {"node_id": "ext_1", "node_type": "EXTRACTION", "hostname": null, "symptom": "CUDA unspecified launch failure",
+           "rule_name": "cuda-launch-failure", "action": "CREATED", "reason": null, "datum": null,
+           "line_num": 2, "timestamp": null, "obs_source": "applog"},
+          {"node_id": "flt_0", "node_type": "FILTER", "hostname": null, "symptom": "CUDA unspecified launch failure",
+           "rule_name": "demote-cuda-after-xid", "action": "REMOVED", "reason": "an Xid explains it", "datum": null,
+           "line_num": null, "timestamp": null, "obs_source": null},
+          {"node_id": "outcome_x", "node_type": "OUTCOME", "hostname": null, "symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+           "rule_name": "symptom_to_outcome", "action": "MATCHED", "reason": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS -> Fail InfraHW",
+           "datum": null, "line_num": null, "timestamp": null, "obs_source": null}
+        ],
+        "edges": [
+          {"parent_id": "ext_1", "child_id": "flt_0", "edge_type": "REMOVES"},
+          {"parent_id": "ext_0", "child_id": "outcome_x", "edge_type": "MATCHES"}
+        ]
+      }
+    },
+    "symptoms": {
+      "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS": [
+        {"type": "NodeSource", "node": "node-a", "status": "bad",
+         "source": {"observation_id": 1002, "source": "syslog", "pos": 2, "rule": "known-xid-event",
+           "time": "2026-08-06T18:39:00Z",
+           "line": "2026-08-06T18:39:00+00:00 node-a kernel: NVRM: Xid (PCI:0000:84:00): 79, GPU has fallen off the bus."}}
+      ],
+      "CUDA unspecified launch failure": [
+        {"type": "ResourcelessSource", "status": "interesting",
+         "source": {"observation_id": 1001, "source": "applog", "pos": 2, "rule": "cuda-launch-failure", "time": null,
+           "line": "RuntimeError: CUDA error: unspecified launch failure"}}
+      ]
+    },
+    "observation_context": [1001, 1002],
+    "collectors": {"bad_pairs": "", "nccl_version": "NA"}
+  }}
+}

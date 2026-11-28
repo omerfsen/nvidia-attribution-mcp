@@ -1,0 +1,4 @@
+[
+  {"tool": "attribution_describe_job", "arguments": {"job": "job-part"}},
+  {"tool": "attribution_diagnose_job", "arguments": {"job": "job-part"}}
+]

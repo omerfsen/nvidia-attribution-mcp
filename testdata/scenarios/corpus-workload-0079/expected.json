@@ -1,0 +1,286 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "workload-0079"
+      },
+      "result": {
+        "caveats": [
+          "catalog_entry_missing"
+        ],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "workload_logs_only",
+          "by_source": [
+            {
+              "bytes_sent": 692,
+              "entries_accepted": 6,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 732,
+              "entries_accepted": 3,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "complete",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "workload-0079",
+        "log_text_node_hints": [
+          "node-0079"
+        ],
+        "node_pairs": [],
+        "partial": false,
+        "responsible_nodes": [],
+        "root_symptom": {
+          "catalog": null,
+          "file_ref": {
+            "file": "application.log",
+            "file_index": 0,
+            "line": 4,
+            "node": null,
+            "node_index": null,
+            "source": "applog"
+          },
+          "node": null,
+          "rule": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+          "source": "applog",
+          "symptom": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+          "time": null
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 1,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "application.log",
+                  "file_index": 0,
+                  "line": 4,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "resourceless",
+                "node": null,
+                "rule": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail InfraHW",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eNot Applicable\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "InfraHW"
+          ],
+          "sub_domain": "hardware",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "workload-0079"
+      },
+      "result": {
+        "available": true,
+        "caveats": [
+          "catalog_entry_missing"
+        ],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [
+          {
+            "child": 3,
+            "parent": 1,
+            "type": "CREATES"
+          },
+          {
+            "child": 4,
+            "parent": 1,
+            "type": "DEMOTES"
+          },
+          {
+            "child": 5,
+            "parent": 0,
+            "type": "MATCHES"
+          },
+          {
+            "child": 5,
+            "parent": 2,
+            "type": "MATCHES"
+          }
+        ],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "workload-0079",
+        "nodes": [
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 4,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 0,
+            "node": "node-0079",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": null,
+            "index": 1,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003elast report; searching for symptom\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003ejob failed\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 4,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 2,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": null,
+            "index": 3,
+            "node": null,
+            "node_type": "REFINER",
+            "reason": null,
+            "rule": "JobFailedState",
+            "symptom": "\u003cuntrusted-text-00000000\u003ejob failed\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "REMOVED",
+            "file_ref": null,
+            "index": 4,
+            "node": null,
+            "node_type": "REFINER",
+            "reason": null,
+            "rule": "PostProcessSymptoms",
+            "symptom": "\u003cuntrusted-text-00000000\u003ejob failed\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "MATCHED",
+            "file_ref": null,
+            "index": 5,
+            "node": null,
+            "node_type": "OUTCOME",
+            "reason": "\u003cuntrusted-text-00000000\u003elocal catastrophic error → Fail InfraHW\u003c/untrusted-text-00000000\u003e",
+            "rule": "symptom_to_outcome",
+            "symptom": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          }
+        ],
+        "nodes_total": 6,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [
+          0,
+          5
+        ],
+        "root_symptom_name": "\u003cuntrusted-text-00000000\u003elocal catastrophic error\u003c/untrusted-text-00000000\u003e",
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [
+          {
+            "count": 3,
+            "stage": "EXTRACTION"
+          },
+          {
+            "count": 2,
+            "stage": "REFINER"
+          },
+          {
+            "count": 1,
+            "stage": "OUTCOME"
+          }
+        ],
+        "sub_domain": "hardware",
+        "terminal_state": "fail",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

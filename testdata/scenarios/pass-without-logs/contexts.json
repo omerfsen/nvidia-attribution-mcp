@@ -1,0 +1,4 @@
+[
+  {"id": "job-quiet", "start_time": "2026-08-06T18:00:00+00:00", "end_time": "2026-08-06T19:00:00+00:00",
+   "nodes": ["node-a"], "gpus_per_node": 8, "state": "COMPLETED", "workload_type": "slurm"}
+]

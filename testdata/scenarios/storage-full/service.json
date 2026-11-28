@@ -1,0 +1,15 @@
+{
+  "observations": [{"accepted": 2}, {"status": 507}],
+  "attribution": {"body": {
+    "model_type": "AttributionResponseV2",
+    "verdict": {"root_symptom": {"symptom": "Traceback", "catalog_id": null,
+        "source": {"observation_id": 1001, "source": "applog", "pos": 2, "rule": "python-traceback", "time": null,
+          "line": "Traceback: OOM in rank 0"}},
+      "attribution_outcome": "Fail User", "detail": "User code", "terminal_states": ["Fail"],
+      "failure_domains": ["User"], "cancellation_actors": [], "uncertainty_type": null},
+    "symptoms": {"Traceback": [{"type": "ResourcelessSource", "status": "bad",
+      "source": {"observation_id": 1001, "source": "applog", "pos": 2, "rule": "python-traceback", "time": null,
+        "line": "Traceback: OOM in rank 0"}}]},
+    "observation_context": [1001], "collectors": {}
+  }}
+}

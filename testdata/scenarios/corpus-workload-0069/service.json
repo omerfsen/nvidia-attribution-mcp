@@ -1,0 +1,307 @@
+{
+  "attribution": {
+    "body": {
+      "verdict": {
+        "root_symptom": {
+          "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+          "source": {
+            "observation_id": -4714224482897394063,
+            "source": "applog",
+            "pos": 3,
+            "line": "8: 2026-08-08T00:52:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_1:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid-2, remote GID node-0069-peer-0002",
+            "rule": "Call to ibv_modify_qp failed",
+            "time": null
+          },
+          "catalog_id": "call-to-ibv-modify-qp-failed-eno-110-timeout"
+        },
+        "attribution_outcome": "Fail InfraHW",
+        "detail": "Intermittent Network Failure : Node Draining recommended",
+        "terminal_states": [
+          "Fail"
+        ],
+        "failure_domains": [
+          "InfraHW"
+        ],
+        "cancellation_actors": [],
+        "uncertainty_type": null,
+        "decision_graph": {
+          "nodes": [
+            {
+              "node_id": "ext_0",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0069",
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "Call to ibv_modify_qp failed",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "0: 2026-08-08T00:51:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_0:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid, remote GID node-0069-peer-0001",
+              "line_num": 2,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "ext_1",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0069-peer-0001",
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "Call to ibv_modify_qp failed",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "8: 2026-08-08T00:52:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_1:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid-2, remote GID node-0069-peer-0002",
+              "line_num": 3,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "ext_2",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0069-peer-0001",
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "Call to ibv_modify_qp failed",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "0: 2026-08-08T00:51:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_0:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid, remote GID node-0069-peer-0001",
+              "line_num": 2,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "ext_3",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0069-peer-0002",
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "Call to ibv_modify_qp failed",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "8: 2026-08-08T00:52:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_1:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid-2, remote GID node-0069-peer-0002",
+              "line_num": 3,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "ext_4",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "job failed",
+              "rule_name": "last report; searching for symptom",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "FAILED",
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": "slurm_info"
+            },
+            {
+              "node_id": "ext_5",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "Call to ibv_modify_qp failed",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "8: 2026-08-08T00:52:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_1:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid-2, remote GID node-0069-peer-0002",
+              "line_num": 3,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "ext_6",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "Call to ibv_modify_qp failed",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "0: 2026-08-08T00:51:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_0:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid, remote GID node-0069-peer-0001",
+              "line_num": 2,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "dec_7",
+              "node_type": "REFINER",
+              "hostname": null,
+              "symptom": "job failed",
+              "rule_name": "JobFailedState",
+              "action": "CREATED",
+              "reason": null,
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            },
+            {
+              "node_id": "dec_8",
+              "node_type": "REFINER",
+              "hostname": null,
+              "symptom": "job failed",
+              "rule_name": "PostProcessSymptoms",
+              "action": "REMOVED",
+              "reason": null,
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            },
+            {
+              "node_id": "outcome_workload-0069",
+              "node_type": "OUTCOME",
+              "hostname": null,
+              "symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+              "rule_name": "symptom_to_outcome",
+              "action": "MATCHED",
+              "reason": "Call to ibv_modify_qp failed: eno 110 timeout → Fail InfraHW",
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            }
+          ],
+          "edges": [
+            {
+              "parent_id": "ext_4",
+              "child_id": "dec_7",
+              "edge_type": "CREATES"
+            },
+            {
+              "parent_id": "ext_4",
+              "child_id": "dec_8",
+              "edge_type": "DEMOTES"
+            },
+            {
+              "parent_id": "ext_0",
+              "child_id": "outcome_workload-0069",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_1",
+              "child_id": "outcome_workload-0069",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_2",
+              "child_id": "outcome_workload-0069",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_3",
+              "child_id": "outcome_workload-0069",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_5",
+              "child_id": "outcome_workload-0069",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_6",
+              "child_id": "outcome_workload-0069",
+              "edge_type": "MATCHES"
+            }
+          ]
+        }
+      },
+      "symptoms": {
+        "Call to ibv_modify_qp failed: eno 110 timeout": [
+          {
+            "type": "NodeSource",
+            "node": "node-0069",
+            "status": "bad",
+            "source": {
+              "observation_id": -4714224482897394063,
+              "source": "applog",
+              "pos": 2,
+              "line": "0: 2026-08-08T00:51:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_0:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid, remote GID node-0069-peer-0001",
+              "rule": "Call to ibv_modify_qp failed",
+              "time": null
+            }
+          },
+          {
+            "type": "NodeSource",
+            "node": "node-0069-peer-0001",
+            "status": "bad",
+            "source": {
+              "observation_id": -4714224482897394063,
+              "source": "applog",
+              "pos": 2,
+              "line": "0: 2026-08-08T00:51:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_0:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid, remote GID node-0069-peer-0001",
+              "rule": "Call to ibv_modify_qp failed",
+              "time": null
+            }
+          },
+          {
+            "type": "NodeSource",
+            "node": "node-0069-peer-0001",
+            "status": "bad",
+            "source": {
+              "observation_id": -4714224482897394063,
+              "source": "applog",
+              "pos": 3,
+              "line": "8: 2026-08-08T00:52:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_1:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid-2, remote GID node-0069-peer-0002",
+              "rule": "Call to ibv_modify_qp failed",
+              "time": null
+            }
+          },
+          {
+            "type": "NodeSource",
+            "node": "node-0069-peer-0002",
+            "status": "bad",
+            "source": {
+              "observation_id": -4714224482897394063,
+              "source": "applog",
+              "pos": 3,
+              "line": "8: 2026-08-08T00:52:00+00:00 Call to ibv_modify_qp failed with 110 Connection timed out, on dev mlx5_1:1, curr state INIT, next state RTR, local GID index 3, local GID sample-local-gid-2, remote GID node-0069-peer-0002",
+              "rule": "Call to ibv_modify_qp failed",
+              "time": null
+            }
+          }
+        ],
+        "job failed": [
+          {
+            "type": "ResourcelessSource",
+            "status": "interesting",
+            "source": {
+              "observation_id": 8137678471378884679,
+              "source": "slurm_info",
+              "pos": null,
+              "line": "FAILED",
+              "rule": "last report; searching for symptom",
+              "time": null
+            }
+          }
+        ]
+      },
+      "observation_context": [
+        -4714224482897394063,
+        1105150564303362088
+      ],
+      "collectors": {
+        "nccl_version": "NA",
+        "cuda_version": "NA",
+        "watchdog_error_time": null,
+        "watchdog_timeout_seconds": null,
+        "runtime_args": "{}",
+        "bad_pairs": "{'src_node': 'node-0069', 'dst_node': 'node-0069-peer-0001'}; {'src_node': 'node-0069-peer-0001', 'dst_node': 'node-0069-peer-0002'}",
+        "nvrx_straggler": {},
+        "megatron_straggler": {},
+        "xid_pci_mappings": "{}",
+        "recovery_actions": "",
+        "investigatory_actions": ""
+      },
+      "model_type": "AttributionResponseV2"
+    }
+  },
+  "observations": [
+    {
+      "id": -4714224482897394063,
+      "accepted": 5,
+      "status": 201
+    },
+    {
+      "id": 1105150564303362088,
+      "accepted": 3,
+      "status": 201
+    }
+  ],
+  "version": "2.0.0"
+}

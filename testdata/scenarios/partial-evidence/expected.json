@@ -1,0 +1,276 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-part"
+      },
+      "result": {
+        "applog_dir": {
+          "files": [
+            {
+              "cut": false,
+              "index": 0,
+              "name": "a.log",
+              "size": 61,
+              "window_bytes": 61
+            },
+            {
+              "cut": false,
+              "index": 1,
+              "name": "b.log",
+              "size": 12,
+              "window_bytes": 12
+            }
+          ],
+          "present": true,
+          "skipped": [
+            {
+              "count": 1,
+              "reason": "compressed"
+            },
+            {
+              "count": 1,
+              "reason": "empty"
+            }
+          ]
+        },
+        "node_dirs": [
+          {
+            "dir": "present",
+            "files": [
+              {
+                "cut": false,
+                "index": 0,
+                "name": "messages",
+                "size": 64,
+                "window_bytes": 64
+              }
+            ],
+            "index": 0,
+            "name": "node-a",
+            "skipped": []
+          }
+        ],
+        "node_page": 1,
+        "node_pages": 1,
+        "partial": true,
+        "predicted_evidence": "workload_and_host_logs",
+        "row": {
+          "applog": {
+            "bytes": 73,
+            "file_count": 2
+          },
+          "attempt_id": "0",
+          "cached_verdict": null,
+          "cancelled_by_present": false,
+          "end_time": "2026-08-06T19:00:00Z",
+          "failed_node": null,
+          "gpu_count": null,
+          "gpus_per_node": 8,
+          "gpus_per_node_source": "row",
+          "job": "job-part",
+          "job_id": "job-part",
+          "node_count": 1,
+          "scheduler": "omitted",
+          "scheduler_name": "",
+          "start_time": "2026-08-06T18:00:00Z",
+          "state": "FAILED",
+          "syslog": {
+            "node_dirs_missing": 0,
+            "node_dirs_present": 1
+          },
+          "time_limit": null,
+          "timezone": "UTC",
+          "timezone_source": "derived",
+          "workload_framework": "",
+          "workload_type": "slurm"
+        },
+        "totals": {
+          "bytes_to_send": 137,
+          "files_to_send": 3,
+          "over_job_cap": 0
+        },
+        "warnings": [
+          {
+            "kind": "compressed",
+            "resource": "applog/job-part/c.log.gz"
+          },
+          {
+            "kind": "empty",
+            "resource": "applog/job-part/d.log"
+          }
+        ],
+        "warnings_total": 2
+      },
+      "tool": "attribution_describe_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-part"
+      },
+      "result": {
+        "caveats": [
+          "files_skipped",
+          "observations_failed"
+        ],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "workload_logs_only",
+          "by_source": [
+            {
+              "bytes_sent": 318,
+              "entries_accepted": 3,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 1,
+              "observations_sent": 2,
+              "skipped": [
+                {
+                  "count": 1,
+                  "reason": "compressed"
+                },
+                {
+                  "count": 1,
+                  "reason": "empty"
+                }
+              ],
+              "source": "applog",
+              "status": "partial"
+            },
+            {
+              "bytes_sent": 276,
+              "entries_accepted": 1,
+              "entries_dropped": [
+                {
+                  "count": 2,
+                  "reason": "other"
+                },
+                {
+                  "count": 1,
+                  "reason": "outside_window"
+                },
+                {
+                  "count": 1,
+                  "reason": "undated"
+                }
+              ],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "partial",
+          "warnings": [
+            {
+              "kind": "compressed",
+              "resource": "applog/job-part/c.log.gz"
+            },
+            {
+              "kind": "empty",
+              "resource": "applog/job-part/d.log"
+            },
+            {
+              "kind": "observation_failed",
+              "resource": "applog/job-part/b.log"
+            }
+          ],
+          "warnings_total": 3
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-part",
+        "log_text_node_hints": [],
+        "node_pairs": [],
+        "partial": true,
+        "responsible_nodes": [],
+        "root_symptom": {
+          "catalog": null,
+          "file_ref": {
+            "file": "a.log",
+            "file_index": 0,
+            "line": 2,
+            "node": null,
+            "node_index": null,
+            "source": "applog"
+          },
+          "node": null,
+          "rule": "cuda-illegal-address",
+          "source": "applog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eCUDA illegal memory access\u003c/untrusted-text-00000000\u003e",
+          "time": null
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "a.log",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "resourceless",
+                "node": null,
+                "rule": "cuda-illegal-address",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eCUDA illegal memory access\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail User",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eUser code\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "User"
+          ],
+          "sub_domain": "application",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

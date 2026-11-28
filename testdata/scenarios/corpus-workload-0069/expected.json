@@ -1,0 +1,440 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "workload-0069"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "workload_logs_only",
+          "by_source": [
+            {
+              "bytes_sent": 824,
+              "entries_accepted": 5,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 732,
+              "entries_accepted": 3,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "complete",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "workload-0069",
+        "log_text_node_hints": [],
+        "node_pairs": [
+          {
+            "dst_node": "node-0069-peer-0001",
+            "src_node": "node-0069"
+          },
+          {
+            "dst_node": "node-0069-peer-0002",
+            "src_node": "node-0069-peer-0001"
+          }
+        ],
+        "partial": false,
+        "responsible_nodes": [],
+        "root_symptom": {
+          "catalog": {
+            "category": "distributed_comm",
+            "id": "call-to-ibv-modify-qp-failed-eno-110-timeout",
+            "likely_owner": "infrastructure",
+            "operational_state": "drain",
+            "remediation_actions": [
+              "service_required"
+            ],
+            "severity": "high",
+            "title": "Call to ibv_modify_qp failed: errno 110 (ETIMEDOUT)",
+            "verification": "verified"
+          },
+          "file_ref": {
+            "file": "application.log",
+            "file_index": 0,
+            "line": 3,
+            "node": null,
+            "node_index": null,
+            "source": "applog"
+          },
+          "node": "node-0069-peer-0002",
+          "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+          "source": "applog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+          "time": null
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 4,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "application.log",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "node",
+                "node": "node-0069",
+                "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              },
+              {
+                "file_ref": {
+                  "file": "application.log",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "node",
+                "node": "node-0069-peer-0001",
+                "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              },
+              {
+                "file_ref": {
+                  "file": "application.log",
+                  "file_index": 0,
+                  "line": 3,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "node",
+                "node": "node-0069-peer-0001",
+                "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              },
+              {
+                "file_ref": {
+                  "file": "application.log",
+                  "file_index": 0,
+                  "line": 3,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "node",
+                "node": "node-0069-peer-0002",
+                "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              }
+            ],
+            "sites_total": 4,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail InfraHW",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eIntermittent Network Failure : Node Draining recommended\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "InfraHW"
+          ],
+          "sub_domain": "hardware",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "workload-0069"
+      },
+      "result": {
+        "available": true,
+        "caveats": [],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [
+          {
+            "child": 7,
+            "parent": 4,
+            "type": "CREATES"
+          },
+          {
+            "child": 8,
+            "parent": 4,
+            "type": "DEMOTES"
+          },
+          {
+            "child": 9,
+            "parent": 0,
+            "type": "MATCHES"
+          },
+          {
+            "child": 9,
+            "parent": 1,
+            "type": "MATCHES"
+          },
+          {
+            "child": 9,
+            "parent": 2,
+            "type": "MATCHES"
+          },
+          {
+            "child": 9,
+            "parent": 3,
+            "type": "MATCHES"
+          },
+          {
+            "child": 9,
+            "parent": 5,
+            "type": "MATCHES"
+          },
+          {
+            "child": 9,
+            "parent": 6,
+            "type": "MATCHES"
+          }
+        ],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "workload-0069",
+        "nodes": [
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 2,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 0,
+            "node": "node-0069",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 3,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 1,
+            "node": "node-0069-peer-0001",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 2,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 2,
+            "node": "node-0069-peer-0001",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 3,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 3,
+            "node": "node-0069-peer-0002",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": null,
+            "index": 4,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003elast report; searching for symptom\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003ejob failed\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 3,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 5,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "application.log",
+              "file_index": 0,
+              "line": 2,
+              "node": null,
+              "node_index": null,
+              "source": "applog"
+            },
+            "index": 6,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "CREATED",
+            "file_ref": null,
+            "index": 7,
+            "node": null,
+            "node_type": "REFINER",
+            "reason": null,
+            "rule": "JobFailedState",
+            "symptom": "\u003cuntrusted-text-00000000\u003ejob failed\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "REMOVED",
+            "file_ref": null,
+            "index": 8,
+            "node": null,
+            "node_type": "REFINER",
+            "reason": null,
+            "rule": "PostProcessSymptoms",
+            "symptom": "\u003cuntrusted-text-00000000\u003ejob failed\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          },
+          {
+            "action": "MATCHED",
+            "file_ref": null,
+            "index": 9,
+            "node": null,
+            "node_type": "OUTCOME",
+            "reason": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout → Fail InfraHW\u003c/untrusted-text-00000000\u003e",
+            "rule": "symptom_to_outcome",
+            "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          }
+        ],
+        "nodes_total": 10,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [
+          0,
+          9
+        ],
+        "root_symptom_name": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [
+          {
+            "count": 7,
+            "stage": "EXTRACTION"
+          },
+          {
+            "count": 2,
+            "stage": "REFINER"
+          },
+          {
+            "count": 1,
+            "stage": "OUTCOME"
+          }
+        ],
+        "sub_domain": "hardware",
+        "terminal_state": "fail",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

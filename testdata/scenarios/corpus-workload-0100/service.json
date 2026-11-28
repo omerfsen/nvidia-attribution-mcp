@@ -1,0 +1,133 @@
+{
+  "attribution": {
+    "body": {
+      "verdict": {
+        "root_symptom": {
+          "symptom": "System is powering down",
+          "source": {
+            "observation_id": -5979792652565746206,
+            "source": "syslog",
+            "pos": 2,
+            "line": "2026-08-07T03:39:00+00:00 node-0100 kernel: System is powering down",
+            "rule": "system-powering-down",
+            "time": "2026-08-07T03:39:00Z"
+          },
+          "catalog_id": "system-is-powering-down"
+        },
+        "attribution_outcome": "Fail InfraSW",
+        "detail": "Not Applicable",
+        "terminal_states": [
+          "Fail"
+        ],
+        "failure_domains": [
+          "InfraSW"
+        ],
+        "cancellation_actors": [],
+        "uncertainty_type": null,
+        "decision_graph": {
+          "nodes": [
+            {
+              "node_id": "ext_0",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0100",
+              "symptom": "System is powering down",
+              "rule_name": "system-powering-down",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-07T03:39:00+00:00 node-0100 kernel: System is powering down",
+              "line_num": 2,
+              "timestamp": "2026-08-07T03:39:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_1",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "System is powering down",
+              "rule_name": "system-powering-down",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-07T03:39:00+00:00 node-0100 kernel: System is powering down",
+              "line_num": 2,
+              "timestamp": "2026-08-07T03:39:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "outcome_workload-0100",
+              "node_type": "OUTCOME",
+              "hostname": null,
+              "symptom": "System is powering down",
+              "rule_name": "symptom_to_outcome",
+              "action": "MATCHED",
+              "reason": "System is powering down → Fail InfraSW",
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            }
+          ],
+          "edges": [
+            {
+              "parent_id": "ext_0",
+              "child_id": "outcome_workload-0100",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_1",
+              "child_id": "outcome_workload-0100",
+              "edge_type": "MATCHES"
+            }
+          ]
+        }
+      },
+      "symptoms": {
+        "System is powering down": [
+          {
+            "type": "NodeSource",
+            "node": "node-0100",
+            "status": "bad",
+            "source": {
+              "observation_id": -5979792652565746206,
+              "source": "syslog",
+              "pos": 2,
+              "line": "2026-08-07T03:39:00+00:00 node-0100 kernel: System is powering down",
+              "rule": "system-powering-down",
+              "time": "2026-08-07T03:39:00Z"
+            }
+          }
+        ]
+      },
+      "observation_context": [
+        -7644937290171566155,
+        -5979792652565746206
+      ],
+      "collectors": {
+        "nccl_version": "NA",
+        "cuda_version": "NA",
+        "watchdog_error_time": null,
+        "watchdog_timeout_seconds": null,
+        "runtime_args": "{}",
+        "bad_pairs": "",
+        "nvrx_straggler": {},
+        "megatron_straggler": {},
+        "xid_pci_mappings": "{}",
+        "recovery_actions": "",
+        "investigatory_actions": ""
+      },
+      "model_type": "AttributionResponseV2"
+    }
+  },
+  "observations": [
+    {
+      "id": -7644937290171566155,
+      "accepted": 4,
+      "status": 201
+    },
+    {
+      "id": -5979792652565746206,
+      "accepted": 3,
+      "status": 201
+    }
+  ],
+  "version": "2.0.0"
+}
