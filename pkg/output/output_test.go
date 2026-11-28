@@ -30,6 +30,10 @@ func TestCleanStripsControlAndFormatCharacters(t *testing.T) {
 	got, cut := Clean(in, 1000)
 	assert.False(t, cut)
 	assert.Equal(t, "a[31mbcdefghijk l\tmn  op", got)
+
+	// Variation selectors and Hangul fillers show nothing, so they could hide text too.
+	hidden, _ := Clean("a\ufe0fb\U000e0100c\u115fd\u1160e\u3164f\uffa0g\u034fh", 1000)
+	assert.Equal(t, "abcdefgh", hidden)
 }
 
 func TestCutKeepsRunesWhole(t *testing.T) {

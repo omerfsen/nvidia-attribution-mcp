@@ -155,7 +155,10 @@ func (s *Server) register() {
 			"per page, each node's syslog directory and files, each with its index, size, the window that " +
 			"would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals " +
 			"against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: " +
-			"no file content is read and nothing is sent. File indexes here are the ones file_ref uses.",
+			"no file content is read and nothing is sent, so a file that cannot be read is still listed and " +
+			"attribution_diagnose_job reports it as read_error. File indexes here are the ones file_ref uses. " +
+			"Capped at 64 KiB: when the file lists do not fit, every directory lists the same number of files " +
+			"and says files_total and files_truncated; totals stay exact.",
 	}
 	describeTool.InputSchema = schemaFor[DescribeJobInput](func(properties map[string]*jsonschema.Schema) {
 		jobArgument(properties["job"])
@@ -226,8 +229,10 @@ func (s *Server) register() {
 			"log text is returned. It reads the job's files and creates and deletes one Service session; it " +
 			"changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One " +
 			"diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at " +
-			"64 KiB. Use attribution_describe_job first to see what would be sent, and " +
-			"attribution_get_symptom_chain for the decision graph.",
+			"64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are " +
+			"trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use " +
+			"attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for " +
+			"the decision graph.",
 	}
 	diagnoseTool.InputSchema = schemaFor[DiagnoseInput](func(properties map[string]*jsonschema.Schema) {
 		jobArgument(properties["job"])

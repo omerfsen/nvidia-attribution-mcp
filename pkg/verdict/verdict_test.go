@@ -289,3 +289,114 @@ func TestFileRefsAreChecked(t *testing.T) {
 		}
 	}
 }
+
+// root_symptom.node names a node only when exactly one job node's bad sites cite the root
+// line and the symptom is not pair-only; otherwise it is null and node_pairs carries it.
+func TestRootNodeIsOneNodeOrNull(t *testing.T) {
+	rootOf := func(symptom string, sites ...string) *View {
+		t.Helper()
+
+		root := `,"root_symptom":{"symptom":` + jsonString(symptom) + `,"source":{"observation_id":1,` +
+			`"source":"syslog","pos":3,"line":"l","rule":"r","time":null}}`
+		body := strings.Replace(minimal(root), `"symptoms":{}`,
+			`"symptoms":{`+jsonString(symptom)+`:[`+strings.Join(sites, ",")+`]}`, 1)
+
+		resp, err := Decode([]byte(body))
+		require.NoError(t, err)
+
+		v := Project(resp, &Input{JobNodes: []string{"node-a", "node-b"}, Lines: map[LineKey]Line{}})
+		require.NotNil(t, v.Root)
+
+		return v
+	}
+
+	one := rootOf("X", site("NodeSource", "node-a", "bad", "syslog", 1, 3, "l"),
+		site("NodeSource", "node-a", "bad", "syslog", 1, 3, "l"),
+		site("NodeSource", "node-b", "bad", "syslog", 1, 4, "l"))
+	require.NotNil(t, one.Root.Node)
+	assert.Equal(t, "node-a", *one.Root.Node, "one node cites the root line, twice")
+
+	two := rootOf("X", site("NodeSource", "node-a", "bad", "syslog", 1, 3, "l"),
+		site("NodeSource", "node-b", "bad", "syslog", 1, 3, "l"))
+	assert.Nil(t, two.Root.Node, "two nodes cite the root line: no single node")
+
+	pair := rootOf("Call to ibv_modify_qp failed: x", site("NodeSource", "node-a", "bad", "syslog", 1, 3, "l"))
+	assert.Nil(t, pair.Root.Node, "a pair-only symptom never names one node")
+
+	demoted := rootOf("X", site("NodeSource", "node-a", "interesting", "syslog", 1, 3, "l"))
+	assert.Nil(t, demoted.Root.Node, "a demoted site is not blame")
+}
+
+// blame_from_workload_logs_only: a responsible node that no bad syslog site names.
+func TestBlameFromWorkloadLogsIsFlagged(t *testing.T) {
+	in := &Input{JobNodes: []string{"node-a", "node-b"}}
+
+	applog := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "applog", 1, 1, "l")+`]`, in)
+	assert.Equal(t, []string{"node-a"}, applog.ResponsibleNodes)
+	assert.Contains(t, applog.Caveats, CaveatBlameFromWorkloadLogs)
+
+	host := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "applog", 1, 1, "l")+`,`+
+		site("NodeSource", "node-a", "bad", "syslog", 2, 1, "l")+`]`, in)
+	assert.NotContains(t, host.Caveats, CaveatBlameFromWorkloadLogs)
+
+	other := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "applog", 1, 1, "l")+`,`+
+		site("NodeSource", "node-b", "bad", "syslog", 2, 1, "l")+`]`, in)
+	assert.Contains(t, other.Caveats, CaveatBlameFromWorkloadLogs, "the host log names another node")
+}
+
+// Host-log basis needs a syslog observation this server delivered.
+func TestHostBasisNeedsADeliveredSyslogObservation(t *testing.T) {
+	one, two := int64(1), int64(2)
+	in := &Input{
+		JobNodes: []string{"node-a"}, Lines: map[LineKey]Line{},
+		Sources: []SourceReport{{Source: "applog"}, {Source: "syslog"}},
+		Observations: []Observation{
+			{ID: &one, State: ObservationDelivered, Source: "applog", Accepted: 1},
+			{ID: &two, State: ObservationDelivered, Source: "syslog", Node: "node-a", Accepted: 1},
+		},
+	}
+
+	ours := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "syslog", 2, 1, "l")+`]`, in)
+	assert.Equal(t, BasisHostLogs, ours.Evidence.Basis)
+
+	notOurs := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "syslog", 9, 1, "l")+`]`, in)
+	assert.Equal(t, BasisWorkloadLogs, notOurs.Evidence.Basis, "a syslog site on an observation never sent")
+}
+
+// A walk back from OUTCOME longer than 64 keeps the 64 nearest the outcome and says so.
+func TestALongPathIsCutAndSaysSo(t *testing.T) {
+	graph := func(n int) *View {
+		t.Helper()
+
+		var nodes, edges []string
+
+		for i := range n {
+			kind := "EXTRACTION"
+			if i == n-1 {
+				kind = "OUTCOME"
+			}
+
+			nodes = append(nodes, `{"node_id":"n`+jsonInt(int64(i))+`","node_type":"`+kind+`","symptom":"s","action":"Odd"}`)
+			if i > 0 {
+				edges = append(edges, `{"parent_id":"n`+jsonInt(int64(i-1))+`","child_id":"n`+jsonInt(int64(i))+`","edge_type":"MATCHES"}`)
+			}
+		}
+
+		resp, err := Decode([]byte(minimal(`,"decision_graph":{"nodes":[` + strings.Join(nodes, ",") + `],"edges":[` +
+			strings.Join(edges, ",") + `]}`)))
+		require.NoError(t, err)
+
+		return Project(resp, &Input{Lines: map[LineKey]Line{}})
+	}
+
+	short := graph(64)
+	assert.Len(t, short.Graph.Path, 64)
+	assert.False(t, short.Graph.PathCut)
+
+	long := graph(65)
+	assert.Len(t, long.Graph.Path, 64)
+	assert.True(t, long.Graph.PathCut)
+	assert.Equal(t, 64, long.Graph.Path[63], "the outcome end is kept")
+	assert.Equal(t, "UNKNOWN", long.Graph.Nodes[0].Action, "an action outside the enum shows as UNKNOWN")
+	assert.Equal(t, 65, long.Graph.StageCounts["EXTRACTION"]+long.Graph.StageCounts["OUTCOME"])
+}

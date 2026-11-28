@@ -894,4 +894,8 @@ func TestSymlinkedTopDirectoryIsNotFollowed(t *testing.T) {
 	assert.False(t, inv.SyslogPresent)
 	assert.Contains(t, inv.Warnings, Warning{Resource: "applog", Kind: KindSymlink})
 	assert.Contains(t, inv.Warnings, Warning{Resource: "syslog", Kind: KindSymlink})
+
+	// Counted by source too, so a diagnosis says files_skipped, not just a warning.
+	assert.Equal(t, map[string]int{KindSymlink: 1}, inv.ApplogSkipped)
+	assert.Equal(t, map[string]int{KindSymlink: 1}, inv.SyslogSkipped)
 }

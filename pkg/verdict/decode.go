@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 )
@@ -340,10 +341,14 @@ func (d *decoding) enum(value string, known []string) string {
 	return Unknown
 }
 
+// enums reads a list of enum values once each, in first-seen order, so a list the Service
+// repeats cannot grow the result.
 func (d *decoding) enums(values, known []string) []string {
-	out := make([]string, 0, len(values))
+	out := make([]string, 0, min(len(values), len(known)+1))
 	for _, value := range values {
-		out = append(out, d.enum(value, known))
+		if value := d.enum(value, known); !slices.Contains(out, value) {
+			out = append(out, value)
+		}
 	}
 
 	return out

@@ -16,6 +16,7 @@ package verdict
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -260,6 +261,8 @@ type GraphView struct {
 	Edges       []EdgeView
 	// Path is node indexes from the first evidence to the OUTCOME node, through the root.
 	Path []int
+	// PathCut is set when the walk went on past 64 nodes: Path holds the 64 nearest the outcome.
+	PathCut bool
 }
 
 // View is the one projection every tool reads.
@@ -540,8 +543,11 @@ func (p *projector) root(resp *Response) {
 		FileRef: p.fileRef(r.Source),
 	}
 
-	// The root source carries no node: take it from the root symptom's bad node site that
-	// cites the same entry.
+	// The root source carries no node: take it from the root symptom's bad node sites that
+	// cite the same entry, but only when they name exactly one job node and the symptom is
+	// not pair-only. Two nodes citing one line is a pair, which node_pairs carries.
+	cited := map[string]bool{}
+
 	for _, symptom := range resp.Symptoms {
 		if symptom.Name != r.Symptom {
 			continue
@@ -550,9 +556,15 @@ func (p *projector) root(resp *Response) {
 		for _, site := range symptom.Sites {
 			if site.Type == SiteNode && site.Status == "bad" && sameEntry(site.Source, r.Source) {
 				if node, ok := p.jobNode(site.Node); ok && node != nil {
-					view.Node = node
+					cited[*node] = true
 				}
 			}
+		}
+	}
+
+	if len(cited) == 1 && !pairOnly(r.Symptom) {
+		for node := range cited {
+			view.Node = &node
 		}
 	}
 
@@ -646,7 +658,10 @@ func (p *projector) pairs(resp *Response) {
 			continue
 		}
 
-		p.view.NodePairs = append(p.view.NodePairs, Pair{Src: *src, Dst: *dst})
+		pair := Pair{Src: *src, Dst: *dst}
+		if !slices.Contains(p.view.NodePairs, pair) {
+			p.view.NodePairs = append(p.view.NodePairs, pair)
+		}
 	}
 }
 
@@ -820,18 +835,30 @@ func (p *projector) basis(resp *Response, accepted int64) string {
 		responsible[node] = true
 	}
 
+	// Only a syslog observation this server delivered counts as host evidence: a Service
+	// that cites one it never got is not taken at its word.
+	delivered := map[int64]bool{}
+
+	for _, o := range p.in.Observations {
+		if o.ID != nil && o.State == ObservationDelivered && o.Source == "syslog" {
+			delivered[*o.ID] = true
+		}
+	}
+
+	host := func(source Source) bool { return source.Source == "syslog" && delivered[source.ObservationID] }
+
 	rootName := ""
 	if resp.Root != nil {
 		rootName = resp.Root.Symptom
 
-		if resp.Root.Source.Source == "syslog" {
+		if host(resp.Root.Source) {
 			return BasisHostLogs
 		}
 	}
 
 	for _, symptom := range resp.Symptoms {
 		for _, site := range symptom.Sites {
-			if site.Status != "bad" || site.Source.Source != "syslog" {
+			if site.Status != "bad" || !host(site.Source) {
 				continue
 			}
 
@@ -916,9 +943,21 @@ func (p *projector) graph(resp *Response) {
 		}
 
 		host, _ := p.jobNode(node.Hostname)
-		g.StageCounts[node.Type]++
+
+		// A type or action outside the enum decodes as unknown; show it as upstream's own
+		// UNKNOWN, so stage_counts and the stage filter see it.
+		kind, action := node.Type, node.Action
+		if kind == Unknown {
+			kind = "UNKNOWN"
+		}
+
+		if action == Unknown {
+			action = "UNKNOWN"
+		}
+
+		g.StageCounts[kind]++
 		g.Nodes = append(g.Nodes, GraphNodeView{
-			Index: i, ID: node.ID, Type: node.Type, Action: node.Action, Symptom: node.Symptom, Rule: node.Rule,
+			Index: i, ID: node.ID, Type: kind, Action: action, Symptom: node.Symptom, Rule: node.Rule,
 			Node: host, Time: normalTime(node.Timestamp), Reason: node.Reason, FileRef: p.graphRef(resp, node),
 		})
 	}
@@ -939,7 +978,7 @@ func (p *projector) graph(resp *Response) {
 		g.Edges = append(g.Edges, EdgeView{Parent: parent, Child: child, Type: kind})
 	}
 
-	g.Path = path(g, resp)
+	g.Path, g.PathCut = path(g, resp)
 	p.view.Graph = g
 }
 
@@ -1015,8 +1054,9 @@ func sameRule(a, b *string) bool {
 }
 
 // path walks back from the OUTCOME node, preferring the parent that is the root symptom, and
-// returns the indexes from the first evidence to the outcome. At most 64.
-func path(g *GraphView, resp *Response) []int {
+// returns the indexes from the first evidence to the outcome. At most 64: when the walk goes
+// on past that, it keeps the 64 nearest the outcome and says so.
+func path(g *GraphView, resp *Response) ([]int, bool) {
 	const maxPath = 64
 
 	outcome := -1
@@ -1024,7 +1064,7 @@ func path(g *GraphView, resp *Response) []int {
 	for _, node := range g.Nodes {
 		if node.Type == "OUTCOME" {
 			if outcome >= 0 {
-				return []int{} // more than one outcome: no single path
+				return []int{}, false // more than one outcome: no single path
 			}
 
 			outcome = node.Index
@@ -1032,7 +1072,7 @@ func path(g *GraphView, resp *Response) []int {
 	}
 
 	if outcome < 0 {
-		return []int{}
+		return []int{}, false
 	}
 
 	rootName := ""
@@ -1047,7 +1087,7 @@ func path(g *GraphView, resp *Response) []int {
 
 	walk, seen := []int{outcome}, map[int]bool{outcome: true}
 
-	for current := outcome; len(walk) < maxPath; {
+	for current := outcome; len(walk) <= maxPath; {
 		candidates := parents[current]
 		next := -1
 
@@ -1069,9 +1109,14 @@ func path(g *GraphView, resp *Response) []int {
 		walk, seen[next], current = append(walk, next), true, next
 	}
 
+	cut := len(walk) > maxPath
+	if cut {
+		walk = walk[:maxPath]
+	}
+
 	for i, j := 0, len(walk)-1; i < j; i, j = i+1, j-1 {
 		walk[i], walk[j] = walk[j], walk[i]
 	}
 
-	return walk
+	return walk, cut
 }

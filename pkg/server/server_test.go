@@ -15,11 +15,15 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -35,6 +39,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/catalog"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
 )
 
@@ -183,6 +188,7 @@ func TestTheCredentialClaimLivesInOnePlace(t *testing.T) {
 // sees no request and the log root no access.
 func TestBadArgumentsNeverReachTheServiceOrDisk(t *testing.T) {
 	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	h.server.calls = rate.NewLimiter(rate.Inf, 1) // far more calls than the burst
 
 	hostileJobs := []any{
 		"../x", "/etc/passwd", "job-xid/../../etc", "a\x00b", "．．/x", "job-xid\n", " job-xid", "http://evil.example/",
@@ -228,7 +234,13 @@ func TestBadArgumentsNeverReachTheServiceOrDisk(t *testing.T) {
 		}
 	}
 
+	diagnoseCases := 0
+
 	for _, c := range cases {
+		if c.tool == diagnoseToolName {
+			diagnoseCases++
+		}
+
 		result := h.call(t, c.tool, c.arguments)
 		assert.True(t, result.IsError, "%s %v was accepted: %s", c.tool, c.arguments, text(result))
 		assert.NotContains(t, text(result), h.dir, "no path in an error")
@@ -247,15 +259,14 @@ func TestBadArgumentsNeverReachTheServiceOrDisk(t *testing.T) {
 	assert.Empty(t, h.fake.requests())
 	assert.Zero(t, h.root.accesses())
 
-	refused := 0
+	outcomes := map[any]int{}
 
 	for _, line := range h.audit.lines(t) {
-		if line["outcome"] == "refused_unknown_job" {
-			refused++
-		}
+		outcomes[line["outcome"]]++
 	}
 
-	assert.Equal(t, 1, refused, "the refused diagnosis is audited")
+	assert.Equal(t, map[any]int{"refused_invalid": diagnoseCases, "refused_unknown_job": 1}, outcomes,
+		"every refused diagnosis is audited, the schema's refusals too")
 }
 
 // walkRaw visits every value of a raw JSON document with its key.
@@ -744,6 +755,17 @@ func TestDiagnoseInterval(t *testing.T) {
 
 	status := structured[StatusOutput](t, h.call(t, "attribution_service_status", nil))
 	assert.Positive(t, status.Diagnose.AvailableInSeconds)
+
+	var outcomes, sessions, hits []any
+
+	for _, line := range h.audit.lines(t) {
+		outcomes, sessions, hits = append(outcomes, line["outcome"]), append(sessions, line["session"]),
+			append(hits, line["cache_hit"])
+	}
+
+	assert.Equal(t, []any{"ok", "ok", "refused_interval"}, outcomes, "a cache hit and a refusal get audit lines too")
+	assert.Equal(t, []any{false, true, false}, hits)
+	assert.Equal(t, []any{"deleted", "not_created", "not_created"}, sessions)
 }
 
 func TestToolCallsAreRateLimited(t *testing.T) {
@@ -763,6 +785,16 @@ func TestToolCallsAreRateLimited(t *testing.T) {
 
 	assert.Positive(t, refused)
 	assert.LessOrEqual(t, refused, 10, "the burst of 20 is allowed")
+
+	d := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	d.server.calls = rate.NewLimiter(0, 0)
+
+	assert.Equal(t, "too_many_calls", errorKind(t, d.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"})))
+	assert.Empty(t, d.fake.routes(), "a limited call never reaches the Service")
+
+	lines := d.audit.lines(t)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "refused_rate", lines[0]["outcome"])
 }
 
 func TestCacheOffMeansNoChain(t *testing.T) {
@@ -783,16 +815,39 @@ func TestCacheKeyFollowsTheFiles(t *testing.T) {
 	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
 
 	require.False(t, h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"}).IsError)
-	require.NoError(t, os.WriteFile(filepath.Join(h.dir, "applog", "job-xid", "application.log"),
-		[]byte("step 1 loss 2.31\nRuntimeError: CUDA error: unspecified launch failure\nmore\n"), 0o644))
+
+	// The same size and different bytes: only the hash can tell the files apart.
+	path := filepath.Join(h.dir, "applog", "job-xid", "application.log")
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+
+	after := bytes.Replace(before, []byte("2.31"), []byte("2.32"), 1)
+	require.NotEqual(t, before, after)
+	require.Len(t, after, len(before))
+	require.NoError(t, os.WriteFile(path, after, 0o644))
 
 	again := structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"}))
 	assert.False(t, again.Session.Cached)
 	assert.True(t, again.Session.Opened)
+
+	require.NoError(t, os.WriteFile(path, before, 0o644))
+	assert.True(t, structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job",
+		map[string]any{"job": "job-xid"})).Session.Cached, "the first files again are a hit")
 }
 
 func TestShutdownCancelsDiagnose(t *testing.T) {
-	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	sc := scenarioByName(t, "xid-79-host-log")
+
+	contexts, err := os.ReadFile(filepath.Join(sc.dir, "contexts.json"))
+	require.NoError(t, err)
+
+	// A 1 s cancel grace and a 3 s shutdown grace, both under the 10 s request timeout: a
+	// handler that follows the shutdown ends cancelled after about 3 s; one that ignores it
+	// waits out the request timeout and ends not_responding.
+	h := start(t, setup{
+		script: sc.script, from: filepath.Join(sc.dir, "logs"), cancelGrace: time.Second, shutdownGrace: 3 * time.Second,
+		files: map[string]string{"contexts.json": string(contexts)},
+	})
 	h.fake.setBlock()
 
 	done := make(chan *mcp.CallToolResult)
@@ -800,14 +855,24 @@ func TestShutdownCancelsDiagnose(t *testing.T) {
 	go func() { done <- h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"}) }()
 
 	<-h.fake.entered
-	h.stop(context.Canceled)
+	stopped := time.Now()
+	h.stop(svcclient.ErrShutdown)
 
 	select {
 	case result := <-done:
-		assert.True(t, result.IsError)
+		assert.Equal(t, "cancelled", errorKind(t, result))
+
+		elapsed := time.Since(stopped)
+		assert.Greater(t, elapsed, 2*time.Second, "the shutdown grace, not the cancel grace")
+		assert.Less(t, elapsed, 8*time.Second)
 	case <-time.After(20 * time.Second):
 		t.Fatal("the diagnosis did not follow the shutdown")
 	}
+
+	lines := h.audit.lines(t)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "failed", lines[0]["outcome"])
+	assert.Equal(t, "cancelled", lines[0]["kind"])
 
 	waitCtx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
@@ -857,4 +922,178 @@ func TestDiagnosisFitsTheCap(t *testing.T) {
 		assert.Len(t, symptom.Sites, 8)
 		assert.True(t, symptom.SitesTruncated)
 	}
+}
+
+// go-sdk ends a request with the connection's read error (io.EOF when stdin closes) as the
+// cause. Handlers see that as a shutdown, so the Service client gives the longer grace; a
+// client's own cancel stays a cancel.
+func TestConnectionLossIsAShutdown(t *testing.T) {
+	s := &Server{shutdown: t.Context()}
+
+	for cause, want := range map[error]error{
+		io.EOF:                           svcclient.ErrShutdown,
+		errors.New("write: broken pipe"): svcclient.ErrShutdown,
+		context.Canceled:                 context.Canceled,
+		context.DeadlineExceeded:         context.DeadlineExceeded,
+	} {
+		request, cancel := context.WithCancelCause(t.Context())
+		ctx, done := s.followShutdown(request)
+
+		cancel(cause)
+		<-ctx.Done()
+		assert.ErrorIs(t, context.Cause(ctx), want, "cause %v", cause)
+		done()
+	}
+
+	shutdown, stop := context.WithCancelCause(t.Context())
+	s = &Server{shutdown: shutdown}
+	ctx, done := s.followShutdown(t.Context())
+
+	defer done()
+
+	stop(svcclient.ErrShutdown)
+	<-ctx.Done()
+	assert.ErrorIs(t, context.Cause(ctx), svcclient.ErrShutdown)
+}
+
+// A symlinked syslog/ is skipped as a whole: partial, a warning and the files_skipped caveat.
+func TestASkippedSyslogDirectoryIsACaveat(t *testing.T) {
+	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	require.NoError(t, os.Rename(filepath.Join(h.dir, "syslog"), filepath.Join(h.dir, "elsewhere")))
+	require.NoError(t, os.Symlink("elsewhere", filepath.Join(h.dir, "syslog")))
+
+	out := structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"}))
+	assert.True(t, out.Partial)
+	assert.Contains(t, out.Caveats, verdict.CaveatFilesSkipped)
+	assert.Contains(t, out.Evidence.Warnings, verdict.Warning{Resource: "syslog", Kind: "symlink"})
+}
+
+// A call the schema refuses is still limited and, for attribution_diagnose_job, still gets
+// an audit line; a job that is not a valid id is not written to the log.
+func TestSchemaRefusedCallsAreLimitedAndAudited(t *testing.T) {
+	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	require.Contains(t, toolNames(t, h), diagnoseToolName)
+
+	bad := h.call(t, "attribution_diagnose_job", map[string]any{"job": "../x", "sources": []any{"etc", "applog"}})
+	require.True(t, bad.IsError)
+	assert.Empty(t, h.fake.routes(), "a refused call never reaches the Service")
+
+	lines := h.audit.lines(t)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "refused_invalid", lines[0]["outcome"])
+	assert.Equal(t, "(invalid)", lines[0]["job"])
+	assert.Equal(t, []any{"applog"}, lines[0]["sources"])
+
+	refused := 0
+
+	for range callBurst + 10 {
+		result := h.call(t, "attribution_list_jobs", map[string]any{"page": "not a number"})
+		require.True(t, result.IsError)
+
+		if strings.HasPrefix(text(result), "too_many_calls:") {
+			refused++
+		}
+	}
+
+	assert.Positive(t, refused, "invalid calls count against the limit too")
+
+	ok := h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"})
+	assert.Equal(t, "too_many_calls", errorKind(t, ok))
+	assert.Equal(t, "refused_rate", h.audit.lines(t)[1]["outcome"])
+}
+
+// A client that goes away (stdin EOF on stdio) mid-diagnosis is a shutdown: the in-flight
+// request gets the shutdown grace, not the cancel grace, and the session is still deleted.
+func TestClientGoneIsAShutdown(t *testing.T) {
+	sc := scenarioByName(t, "xid-79-host-log")
+
+	contexts, err := os.ReadFile(filepath.Join(sc.dir, "contexts.json"))
+	require.NoError(t, err)
+
+	h := start(t, setup{
+		script: sc.script, from: filepath.Join(sc.dir, "logs"), cancelGrace: time.Second, shutdownGrace: 3 * time.Second,
+		files: map[string]string{"contexts.json": string(contexts)},
+	})
+	h.fake.setBlock()
+
+	// A second session over this server's own stdio transport, on pipes.
+	stdinReader, stdinWriter := io.Pipe()
+	stdoutReader, stdoutWriter := io.Pipe()
+
+	serverSession, err := h.server.MCP().Connect(t.Context(),
+		&StdioTransport{Reader: stdinReader, Writer: stdoutWriter, Logger: slog.New(slog.DiscardHandler)}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = serverSession.Close() })
+
+	client, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(t.Context(),
+		&mcp.IOTransport{Reader: stdoutReader, Writer: stdinWriter}, nil)
+	require.NoError(t, err)
+
+	go func() {
+		_, _ = client.CallTool(t.Context(), &mcp.CallToolParams{
+			Name: "attribution_diagnose_job", Arguments: map[string]any{"job": "job-xid"},
+		})
+	}()
+
+	<-h.fake.entered
+	require.NoError(t, stdinWriter.Close()) // stdin EOF
+
+	waitCtx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	require.NoError(t, h.server.Wait(waitCtx))
+
+	lines := h.audit.lines(t)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "cancelled", lines[0]["kind"])
+	assert.GreaterOrEqual(t, lines[0]["duration_ms"], float64(2500), "the 3 s shutdown grace, not the 1 s cancel grace")
+
+	routes := h.fake.routes()
+	assert.Equal(t, "DELETE /v2/attributor/{id}", routes[len(routes)-1], "the session is still deleted")
+}
+
+// The cache drops a diagnosis at 30 minutes and the oldest first when over its budget.
+func TestCacheTTLAndBudget(t *testing.T) {
+	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
+	c := newCache(100, func() time.Time { return now })
+
+	put := func(key, job string, size int64) bool {
+		return c.put(key, &Diagnosis{Job: job, At: now, Size: size, View: &verdict.View{}})
+	}
+
+	require.True(t, put("a", "job-a", 40))
+	require.True(t, put("b", "job-b", 40))
+	require.True(t, put("c", "job-c", 40), "the oldest goes to make room")
+
+	_, ok := c.get("a")
+	assert.False(t, ok, "evicted: 120 bytes would be over the 100-byte budget")
+
+	_, ok = c.get("b")
+	assert.True(t, ok)
+	assert.False(t, put("d", "job-d", 101), "a view over the whole budget is not cached")
+
+	now = now.Add(CacheTTL - time.Second)
+	_, ok = c.latest("job-c")
+	assert.True(t, ok, "still fresh just before 30 minutes")
+
+	now = now.Add(time.Second)
+	_, ok = c.get("c")
+	assert.False(t, ok, "gone at 30 minutes")
+
+	entries, bytes := c.stats()
+	assert.Zero(t, entries)
+	assert.Zero(t, bytes)
+}
+
+// A Service that is not the pinned 2.0.0 is still used, and the verdict says version_skew.
+func TestVersionSkewIsACaveat(t *testing.T) {
+	s := scenarioByName(t, "xid-79-host-log")
+	s.script.Version = "2.1.0"
+
+	out := structured[DiagnoseOutput](t, startScenario(t, s).call(t, "attribution_diagnose_job",
+		map[string]any{"job": "job-xid"}))
+	assert.Contains(t, out.Caveats, verdict.CaveatVersionSkew)
+
+	same := structured[DiagnoseOutput](t, startScenario(t, scenarioByName(t, "xid-79-host-log")).call(t,
+		"attribution_diagnose_job", map[string]any{"job": "job-xid"}))
+	assert.NotContains(t, same.Caveats, verdict.CaveatVersionSkew)
 }

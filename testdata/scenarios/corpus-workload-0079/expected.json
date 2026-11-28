@@ -49,9 +49,15 @@
         "log_text_node_hints": [
           "node-0079"
         ],
+        "log_text_node_hints_total": 1,
+        "log_text_node_hints_truncated": false,
         "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
         "partial": false,
         "responsible_nodes": [],
+        "responsible_nodes_total": 0,
+        "responsible_nodes_truncated": false,
         "root_symptom": {
           "catalog": null,
           "file_ref": {

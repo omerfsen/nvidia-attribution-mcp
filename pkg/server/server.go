@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -53,6 +54,10 @@ const (
 	callsPerSecond = 10
 	callBurst      = 20
 )
+
+// diagnoseToolName is the tool guardCalls writes audit lines for. The tool's own literal in
+// tools.go keeps its name too; a test checks the two agree.
+const diagnoseToolName = "attribution_diagnose_job"
 
 // The upstream release this server is built against.
 var upstreamTags = []string{"service-app-v2.0.0", "blueprint-v0.1.0", "attribution-lib-v0.5.0"}
@@ -141,7 +146,7 @@ func New(shutdown context.Context, config Config, root LogRoot, client *svcclien
 		diagnose: rate.NewLimiter(rate.Every(interval), 1),
 		cache:    newCache(config.Settings.CacheBytes, config.Now),
 	}
-	server.mcp.AddReceivingMiddleware(receive)
+	server.mcp.AddReceivingMiddleware(receive, server.guardCalls)
 	server.register()
 
 	return server
@@ -167,16 +172,32 @@ func (s *Server) Wait(ctx context.Context) error {
 	}
 }
 
-// followShutdown returns ctx, also cancelled when the server is told to stop, with the
-// shutdown's cause, so svcclient gives an in-flight POST the longer shutdown grace.
+// followShutdown returns a context that ends with ctx, and also when the server is told to
+// stop, with the shutdown's cause, so svcclient gives an in-flight POST the longer shutdown
+// grace. go-sdk cancels a request itself when the connection ends, with the read or write
+// error as the cause (io.EOF when stdin closes); that is a shutdown too, so it is passed on
+// as svcclient.ErrShutdown. A client's notifications/cancelled stays context.Canceled.
 func (s *Server) followShutdown(ctx context.Context) (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancelCause(ctx)
-	stop := context.AfterFunc(s.shutdown, func() { cancel(context.Cause(s.shutdown)) })
+	out, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	stopShutdown := context.AfterFunc(s.shutdown, func() { cancel(context.Cause(s.shutdown)) })
+	stopRequest := context.AfterFunc(ctx, func() { cancel(requestCause(ctx)) })
 
-	return ctx, func() {
-		stop()
+	return out, func() {
+		stopShutdown()
+		stopRequest()
 		cancel(context.Canceled)
 	}
+}
+
+// requestCause is why the SDK ended a request: a cancel or deadline as it is, anything else
+// (the connection's read or write failed) as a shutdown.
+func requestCause(ctx context.Context) error {
+	cause := context.Cause(ctx)
+	if errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) {
+		return cause
+	}
+
+	return svcclient.ErrShutdown
 }
 
 // toolError is a refusal or failure a caller may see: a kind and the next step, never a
@@ -192,8 +213,83 @@ func refuse(kind, next string) error { return &toolError{Kind: kind, Next: next}
 
 var errTooManyCalls = refuse("too_many_calls", "at most 10 tool calls a second (burst 20); try again in a second")
 
-// register adds a tool behind the global call rate limit and a panic guard. The tool's name
-// and annotations stay in the literal the caller passes.
+// guardCalls applies the global call rate limit to every tools/call before the SDK checks
+// its arguments, so a call the schema refuses is limited too, and gives every
+// attribution_diagnose_job call an audit line, including one the rate limit or the schema
+// refused before the handler ran.
+func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
+		call, ok := request.(*mcp.CallToolRequest)
+		if method != "tools/call" || !ok || call.Params == nil {
+			return next(ctx, method, request)
+		}
+
+		diagnose := call.Params.Name == diagnoseToolName
+		start := time.Now()
+
+		if !s.calls.Allow() {
+			if diagnose {
+				s.logDiagnose(ctx, auditInput(call.Params.Arguments), auditRecord{outcome: "refused_rate"}, start)
+			}
+
+			return &mcp.CallToolResult{
+				IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: errTooManyCalls.Error()}},
+			}, nil
+		}
+
+		if !diagnose {
+			return next(ctx, method, request)
+		}
+
+		logged := &atomic.Bool{}
+		result, err := next(context.WithValue(ctx, auditedKey{}, logged), method, request)
+
+		if !logged.Load() {
+			s.logDiagnose(ctx, auditInput(call.Params.Arguments), auditRecord{outcome: "refused_invalid"}, start)
+		}
+
+		return result, err
+	}
+}
+
+// auditedKey holds the *atomic.Bool that logDiagnose sets, so guardCalls knows the handler
+// wrote the call's audit line.
+type auditedKey struct{}
+
+// auditInput reads what the audit line shows of arguments the schema may have refused: a
+// job that is not a valid id and sources outside the enum are not written to the log.
+func auditInput(arguments json.RawMessage) DiagnoseInput {
+	var raw struct {
+		Job            any   `json:"job"`
+		Sources        []any `json:"sources"`
+		MaxSymptoms    any   `json:"max_symptoms"`
+		IncludeDemoted any   `json:"include_demoted"`
+	}
+
+	_ = json.Unmarshal(arguments, &raw)
+
+	in := DiagnoseInput{Job: "(invalid)", Sources: []string{}}
+	if job, ok := raw.Job.(string); ok && logroot.JobPattern.MatchString(job) {
+		in.Job = job
+	}
+
+	for _, source := range raw.Sources {
+		if name, ok := source.(string); ok && slices.Contains(logSources, name) {
+			in.Sources = append(in.Sources, name)
+		}
+	}
+
+	if n, ok := raw.MaxSymptoms.(float64); ok && n == float64(int(n)) && n >= 0 && n <= 1000 {
+		in.MaxSymptoms = int(n)
+	}
+
+	in.IncludeDemoted, _ = raw.IncludeDemoted.(bool)
+
+	return in
+}
+
+// register adds a tool behind a panic guard and the server's shutdown. The tool's name and
+// annotations stay in the literal the caller passes.
 func register[In, Out any](s *Server, tool *mcp.Tool, handler mcp.ToolHandlerFor[In, Out]) {
 	mcp.AddTool(s.mcp, tool, func(
 		ctx context.Context, request *mcp.CallToolRequest, in In,
@@ -207,16 +303,6 @@ func register[In, Out any](s *Server, tool *mcp.Tool, handler mcp.ToolHandlerFor
 				result, out, err = nil, none, refuse("unexpected", "the tool failed; check this server's log on stderr")
 			}
 		}()
-
-		if !s.calls.Allow() {
-			if diagnose, ok := any(in).(DiagnoseInput); ok {
-				s.logDiagnose(diagnose, auditRecord{outcome: "refused_rate"}, time.Now())
-			}
-
-			var none Out
-
-			return nil, none, errTooManyCalls
-		}
 
 		ctx, cancel := s.followShutdown(ctx)
 		defer cancel()

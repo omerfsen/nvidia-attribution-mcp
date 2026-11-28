@@ -114,13 +114,18 @@
       "result": {
         "applog_dir": {
           "files": [],
+          "files_total": 0,
+          "files_truncated": false,
           "present": false,
           "skipped": []
         },
+        "files_truncated": false,
         "node_dirs": [
           {
             "dir": "missing",
             "files": [],
+            "files_total": 0,
+            "files_truncated": false,
             "index": 0,
             "name": "node-a",
             "skipped": []
@@ -342,9 +347,15 @@
         "fence_marker": "untrusted-text-00000000",
         "job": "job-empty",
         "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
         "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
         "partial": false,
         "responsible_nodes": [],
+        "responsible_nodes_total": 0,
+        "responsible_nodes_truncated": false,
         "root_symptom": null,
         "session": {
           "age_seconds": 0,

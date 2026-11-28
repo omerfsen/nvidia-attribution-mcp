@@ -15,9 +15,12 @@
               "window_bytes": 70
             }
           ],
+          "files_total": 1,
+          "files_truncated": false,
           "present": true,
           "skipped": []
         },
+        "files_truncated": false,
         "node_dirs": [
           {
             "dir": "present",
@@ -30,6 +33,8 @@
                 "window_bytes": 160
               }
             ],
+            "files_total": 1,
+            "files_truncated": false,
             "index": 0,
             "name": "node-a",
             "skipped": []
@@ -37,6 +42,8 @@
           {
             "dir": "missing",
             "files": [],
+            "files_total": 0,
+            "files_truncated": false,
             "index": 1,
             "name": "node-b",
             "skipped": []
@@ -132,11 +139,17 @@
         "fence_marker": "untrusted-text-00000000",
         "job": "job-xid",
         "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
         "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
         "partial": false,
         "responsible_nodes": [
           "node-a"
         ],
+        "responsible_nodes_total": 1,
+        "responsible_nodes_truncated": false,
         "root_symptom": {
           "catalog": {
             "category": "gpu",
@@ -267,11 +280,17 @@
         "fence_marker": "untrusted-text-00000000",
         "job": "job-xid",
         "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
         "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
         "partial": false,
         "responsible_nodes": [
           "node-a"
         ],
+        "responsible_nodes_total": 1,
+        "responsible_nodes_truncated": false,
         "root_symptom": {
           "catalog": {
             "category": "gpu",

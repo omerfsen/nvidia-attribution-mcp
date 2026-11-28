@@ -45,11 +45,17 @@
         "fence_marker": "untrusted-text-00000000",
         "job": "workload-0100",
         "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
         "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
         "partial": false,
         "responsible_nodes": [
           "node-0100"
         ],
+        "responsible_nodes_total": 1,
+        "responsible_nodes_truncated": false,
         "root_symptom": {
           "catalog": {
             "category": "gpu",

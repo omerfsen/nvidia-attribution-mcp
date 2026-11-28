@@ -170,7 +170,7 @@ func (s *Server) diagnoseWait() int {
 // ApplogGlance counts a job's applog files.
 type ApplogGlance struct {
 	Files int   `json:"file_count" jsonschema:"regular, non-empty files directly in applog/<job_id>, at most 64"`
-	Bytes int64 `json:"bytes"`
+	Bytes int64 `json:"bytes" jsonschema:"the sizes of the files counted. Past 64 files, which 64 are counted follows directory order, not the name order attribution_describe_job uses"`
 }
 
 // SyslogGlance counts a job's syslog node directories.
@@ -308,18 +308,22 @@ type FileInfo struct {
 
 // DirFiles is one directory's files.
 type DirFiles struct {
-	Files   []FileInfo            `json:"files"`
-	Skipped []logroot.ReasonCount `json:"skipped" jsonschema:"files not sent, by reason"`
-	Present bool                  `json:"present"`
+	Files          []FileInfo            `json:"files" jsonschema:"the files that would be sent, in index order; fewer than files_total when the result was cut to 64 KiB"`
+	Skipped        []logroot.ReasonCount `json:"skipped" jsonschema:"files not sent, by reason"`
+	FilesTotal     int                   `json:"files_total"`
+	Present        bool                  `json:"present"`
+	FilesTruncated bool                  `json:"files_truncated"`
 }
 
 // NodeFiles is one job node's syslog directory.
 type NodeFiles struct {
-	Name    string                `json:"name"`
-	Dir     string                `json:"dir" jsonschema:"present or missing"`
-	Files   []FileInfo            `json:"files"`
-	Skipped []logroot.ReasonCount `json:"skipped"`
-	Index   int                   `json:"index" jsonschema:"node_index in file_ref"`
+	Name           string                `json:"name"`
+	Dir            string                `json:"dir" jsonschema:"present or missing"`
+	Files          []FileInfo            `json:"files" jsonschema:"the files that would be sent, in index order; fewer than files_total when the result was cut to 64 KiB"`
+	Skipped        []logroot.ReasonCount `json:"skipped"`
+	Index          int                   `json:"index" jsonschema:"node_index in file_ref"`
+	FilesTotal     int                   `json:"files_total"`
+	FilesTruncated bool                  `json:"files_truncated"`
 }
 
 // Totals are what a diagnosis would send.
@@ -355,7 +359,8 @@ type DescribeOutput struct {
 	NodePage          int               `json:"node_page"`
 	NodePages         int               `json:"node_pages"`
 	WarningsTotal     int               `json:"warnings_total"`
-	Partial           bool              `json:"partial" jsonschema:"something could not be read; see warnings"`
+	Partial           bool              `json:"partial" jsonschema:"something was skipped or could not be listed; see warnings. Files are only stat-ed, so one that cannot be read still shows here and attribution_diagnose_job then reports read_error"`
+	FilesTruncated    bool              `json:"files_truncated" jsonschema:"to fit 64 KiB, every directory lists at most the same number of files; each says files_total and files_truncated. totals stay exact"`
 }
 
 func unknownJob() error {
@@ -436,8 +441,11 @@ func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in
 			GPUsPerNodeSource: gpuSource, CancelledByPresent: row.CancelledBy != nil, TimeLimit: row.TimeLimit,
 			GPUCount: row.GPUCount, FailedNode: row.FailedNode,
 		},
-		Applog: DirFiles{Present: inv.ApplogPresent, Files: fileInfos(inv.Applog), Skipped: counts(inv.ApplogSkipped)},
-		Nodes:  []NodeFiles{}, NodePage: in.NodePage, NodePages: pages(len(inv.Nodes), nodesPerPage),
+		Applog: DirFiles{
+			Present: inv.ApplogPresent, Files: fileInfos(inv.Applog), Skipped: counts(inv.ApplogSkipped),
+			FilesTotal: len(inv.Applog),
+		},
+		Nodes: []NodeFiles{}, NodePage: in.NodePage, NodePages: pages(len(inv.Nodes), nodesPerPage),
 		Totals:   Totals{FilesToSend: inv.FilesToSend, BytesToSend: inv.BytesToSend, OverJobCap: inv.OverJobCap},
 		Warnings: capWarnings(inv.Warnings), WarningsTotal: len(inv.Warnings),
 	}
@@ -470,6 +478,7 @@ func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in
 
 		out.Nodes = append(out.Nodes, NodeFiles{
 			Index: node.Index, Name: node.Name, Dir: dir, Files: fileInfos(node.Files), Skipped: counts(node.Skipped),
+			FilesTotal: len(node.Files),
 		})
 	}
 
@@ -491,5 +500,43 @@ func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in
 		}
 	}
 
+	fitDescribe(out)
+
 	return nil, out, nil
+}
+
+// fitDescribe cuts every directory's file list to the same largest length that lets the
+// result fit 64 KiB. With no files listed it always fits: 64 nodes and 51 warnings at their
+// longest names are well under, which a test checks.
+func fitDescribe(out *DescribeOutput) {
+	if size(out) <= output.MaxResultBytes {
+		return
+	}
+
+	applog := out.Applog.Files
+	nodes := make([][]FileInfo, len(out.Nodes))
+
+	for i := range out.Nodes {
+		nodes[i] = out.Nodes[i].Files
+	}
+
+	keep := func(n int) {
+		out.Applog.Files, out.Applog.FilesTruncated = firstN(applog, n)
+		for i := range out.Nodes {
+			out.Nodes[i].Files, out.Nodes[i].FilesTruncated = firstN(nodes[i], n)
+		}
+	}
+
+	low, high := 0, logroot.MaxFilesPerDir
+	for low < high {
+		mid := (low + high + 1) / 2
+		if keep(mid); size(out) <= output.MaxResultBytes {
+			low = mid
+		} else {
+			high = mid - 1
+		}
+	}
+
+	keep(low)
+	out.FilesTruncated = true
 }

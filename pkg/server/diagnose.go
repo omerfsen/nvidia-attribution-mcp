@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -53,7 +54,15 @@ type auditRecord struct {
 }
 
 // logDiagnose writes the one audit line every diagnose attempt gets, refusals included.
-func (s *Server) logDiagnose(in DiagnoseInput, record auditRecord, start time.Time) {
+func (s *Server) logDiagnose(ctx context.Context, in DiagnoseInput, record auditRecord, start time.Time) {
+	if logged, ok := ctx.Value(auditedKey{}).(*atomic.Bool); ok {
+		logged.Store(true)
+	}
+
+	if record.session == "" {
+		record.session = string(svcclient.SessionNotCreated)
+	}
+
 	s.audit.Info("diagnose",
 		"tool", "attribution_diagnose_job", "job", in.Job, "sources", in.Sources, "max_symptoms", in.MaxSymptoms,
 		"include_demoted", in.IncludeDemoted, "outcome", record.outcome, "kind", record.kind,
@@ -125,7 +134,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	start := s.config.Now()
 
 	if !s.diagnosing.TryLock() {
-		s.logDiagnose(in, auditRecord{outcome: "refused_busy"}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "refused_busy"}, start)
 
 		return nil, nil, refuse("busy", "a diagnosis is already running and this server does not queue them; "+
 			"call again when it ends (attribution_service_status shows running)")
@@ -140,7 +149,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	row, err := s.job(in.Job)
 	if err != nil {
-		s.logDiagnose(in, auditRecord{outcome: "refused_unknown_job"}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "refused_unknown_job"}, start)
 		return nil, nil, err
 	}
 
@@ -148,7 +157,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	names := sourceNames(sources)
 
 	if err := ctx.Err(); err != nil {
-		s.logDiagnose(in, auditRecord{outcome: "cancelled"}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "cancelled"}, start)
 		return nil, nil, refuse(string(svcclient.KindCancelled), svcclient.Hint(svcclient.KindCancelled))
 	}
 
@@ -157,14 +166,14 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	serviceVersion, _, err := s.client.Version(ctx)
 	if err != nil {
-		s.logDiagnose(in, auditRecord{outcome: "failed", kind: string(svcclient.KindOf(err))}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "failed", kind: string(svcclient.KindOf(err))}, start)
 		return nil, nil, serviceError("attribution_diagnose_job", err)
 	}
 
 	key := s.cacheKey(row, inv, names, serviceVersion)
 
 	if cached, ok := s.cache.get(key); ok {
-		s.logDiagnose(in, auditRecord{outcome: "ok", cacheHit: true, session: "not_created"}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "ok", cacheHit: true, session: "not_created"}, start)
 
 		session := SessionOut{Deleted: string(svcclient.SessionNotCreated), Cached: true,
 			AgeSeconds: int(s.config.Now().Sub(cached.At).Seconds())}
@@ -175,7 +184,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 
 	if !s.diagnose.Allow() {
-		s.logDiagnose(in, auditRecord{outcome: "refused_interval"}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "refused_interval"}, start)
 
 		return nil, nil, refuse("rate_limited", fmt.Sprintf("at most one new diagnosis every %d seconds; try again "+
 			"in %d seconds (a repeat over unchanged files is served from the cache at once)",
@@ -184,7 +193,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	info, err := wire.Encode(entries.Info(row, entries.Agent(s.config.Version)))
 	if err != nil {
-		s.logDiagnose(in, auditRecord{outcome: "failed", kind: "unexpected"}, start)
+		s.logDiagnose(ctx, in, auditRecord{outcome: "failed", kind: "unexpected"}, start)
 		return nil, nil, serviceError("attribution_diagnose_job", err)
 	}
 
@@ -194,7 +203,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	if err != nil {
 		record.outcome, record.kind = "failed", string(svcclient.KindOf(err))
-		s.logDiagnose(in, record, start)
+		s.logDiagnose(ctx, in, record, start)
 
 		return nil, nil, serviceError("attribution_diagnose_job", err)
 	}
@@ -202,7 +211,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	resp, err := verdict.Decode(outcome.Attribution)
 	if err != nil {
 		record.outcome, record.kind = "failed", string(svcclient.KindBadResponse)
-		s.logDiagnose(in, record, start)
+		s.logDiagnose(ctx, in, record, start)
 
 		return nil, nil, serviceError("attribution_diagnose_job",
 			refuse(string(svcclient.KindBadResponse), svcclient.Hint(svcclient.KindBadResponse)))
@@ -228,7 +237,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 
 	record.outcome = "ok"
-	s.logDiagnose(in, record, start)
+	s.logDiagnose(ctx, in, record, start)
 
 	out, err := s.renderDiagnosis(diagnosis, in, diagnosis.Session, cached)
 
@@ -279,14 +288,12 @@ func (s *Server) projectInput(row *logroot.Row, inv *logroot.Inventory, connecto
 
 	sent := map[int]bool{}
 	bytesBySource := map[string]int64{}
-	observedBySource := map[string]int{}
 
 	for _, o := range outcome.Observations {
 		prepared := connector.Prepared[o.Ref]
 		file := prepared.File
 		sent[o.Ref] = true
 		bytesBySource[file.Source] += int64(o.Bytes)
-		observedBySource[file.Source]++
 
 		in.Observations = append(in.Observations, verdict.Observation{
 			ID: o.ObservationID, State: string(o.State), Source: file.Source, Node: file.Node, NodeIndex: file.NodeIndex,
@@ -340,6 +347,10 @@ func (s *Server) projectInput(row *logroot.Row, inv *logroot.Inventory, connecto
 				skipped[kind] += n
 			}
 		} else {
+			for kind, n := range inv.SyslogSkipped {
+				skipped[kind] += n
+			}
+
 			for _, node := range inv.Nodes {
 				for kind, n := range node.Skipped {
 					skipped[kind] += n

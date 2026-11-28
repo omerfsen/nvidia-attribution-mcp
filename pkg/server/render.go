@@ -34,6 +34,14 @@ const (
 	maxSitesShown = 8
 	maxPathShown  = 64
 	maxEdgesShown = 200
+	// The node lists are bounded so that everything a diagnosis never trims (verdict, root,
+	// caveats, evidence) and these lists at their caps fit 64 KiB with names at their longest
+	// (253 bytes); TestDiagnosisAtTheServersLimitsFitsTheCap checks it.
+	maxResponsibleShown = 32
+	maxHintsShown       = 8
+	maxPairsShown       = 8
+	// Reasons beyond this many in one source's entries_dropped are summed into "other".
+	maxReasonsShown = 16
 )
 
 // A rule name is shown as is only when it is this plain; anything else is fenced.
@@ -94,7 +102,7 @@ type VerdictOut struct {
 type RootOut struct {
 	Rule    *string          `json:"rule"`
 	Time    *string          `json:"time"`
-	Node    *string          `json:"node" jsonschema:"the job node of the bad node site citing the same line; null when none"`
+	Node    *string          `json:"node" jsonschema:"the one job node whose bad node sites cite the root line; null when none does, when two or more do, or for a pair-only symptom (see node_pairs)"`
 	FileRef *verdict.FileRef `json:"file_ref" jsonschema:"the line in a file this server sent; null when it is not one or cannot be mapped"`
 	Catalog *catalog.Ref     `json:"catalog" jsonschema:"the pinned catalog entry for the root; null when it has none"`
 	Symptom string           `json:"symptom" jsonschema:"fenced: symptom names can embed log text"`
@@ -131,7 +139,7 @@ type ReasonCount64 struct {
 
 // SourceOut is one source's ingestion report.
 type SourceOut struct {
-	EntriesDropped        []ReasonCount64       `json:"entries_dropped" jsonschema:"lines not taken as entries, by reason: undated (this server) or the Service's own reasons"`
+	EntriesDropped        []ReasonCount64       `json:"entries_dropped" jsonschema:"lines not taken as entries, by reason: undated (this server) or the Service's own reasons; at most 16, the rest summed as other"`
 	Skipped               []logroot.ReasonCount `json:"skipped" jsonschema:"files not sent, by reason"`
 	Source                string                `json:"source"`
 	Status                string                `json:"status" jsonschema:"ok, partial, error or empty, as upstream's ingestion report"`
@@ -146,7 +154,7 @@ type SourceOut struct {
 
 // EvidenceOut says how much evidence reached the Service.
 type EvidenceOut struct {
-	Status        string            `json:"status" jsonschema:"complete, partial or none"`
+	Status        string            `json:"status" jsonschema:"complete, partial or none, as upstream's evidence status. It is not the top-level partial: a requested source with no files at all makes this partial while partial stays false, since nothing this server had was lost"`
 	Basis         string            `json:"basis" jsonschema:"host_logs, workload_logs_only or scheduler_state_only (no entry was accepted)"`
 	Sources       []SourceOut       `json:"by_source"`
 	Warnings      []verdict.Warning `json:"warnings" jsonschema:"what was skipped, cut, not sent or not read, by resource and kind; at most 50"`
@@ -160,16 +168,22 @@ type DiagnoseOutput struct {
 	FenceMarker       string         `json:"fence_marker" jsonschema:"the marker fencing untrusted text in this result"`
 	DiagnosedAt       string         `json:"diagnosed_at"`
 	Sources           []string       `json:"sources"`
-	ResponsibleNodes  []string       `json:"responsible_nodes" jsonschema:"job nodes the Service's bad node sites name: the blame that counts"`
-	LogTextNodeHints  []string       `json:"log_text_node_hints" jsonschema:"job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins"`
-	NodePairs         []verdict.Pair `json:"node_pairs" jsonschema:"pairs of job nodes the Service links (collectors.bad_pairs)"`
+	ResponsibleNodes  []string       `json:"responsible_nodes" jsonschema:"job nodes the Service's bad node sites name: the blame that counts. At most 32, sorted; responsible_nodes_total has the count"`
+	LogTextNodeHints  []string       `json:"log_text_node_hints" jsonschema:"job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins. At most 8, sorted"`
+	NodePairs         []verdict.Pair `json:"node_pairs" jsonschema:"pairs of job nodes the Service links (collectors.bad_pairs), at most 8"`
 	Symptoms          []SymptomOut   `json:"symptoms" jsonschema:"the root symptom first, then the Service's order"`
 	Caveats           []string       `json:"caveats" jsonschema:"read before trusting the verdict"`
 	Evidence          EvidenceOut    `json:"evidence"`
 	Session           SessionOut     `json:"session"`
 	Verdict           VerdictOut     `json:"verdict"`
 	SymptomsTotal     int            `json:"symptoms_total"`
+	ResponsibleTotal  int            `json:"responsible_nodes_total"`
+	HintsTotal        int            `json:"log_text_node_hints_total"`
+	PairsTotal        int            `json:"node_pairs_total"`
 	Partial           bool           `json:"partial" jsonschema:"some evidence was skipped, cut, not sent or not read: the verdict rests on less than the job's logs"`
+	ResponsibleCut    bool           `json:"responsible_nodes_truncated" jsonschema:"responsible_nodes lists fewer than responsible_nodes_total"`
+	HintsCut          bool           `json:"log_text_node_hints_truncated"`
+	PairsCut          bool           `json:"node_pairs_truncated"`
 	SymptomsTruncated bool           `json:"symptoms_truncated" jsonschema:"symptoms were cut to max_symptoms or to fit 64 KiB"`
 	TextTruncated     bool           `json:"text_truncated" jsonschema:"some fenced text was cut to 300 bytes (shown with a trailing …)"`
 	ChainAvailable    bool           `json:"chain_available" jsonschema:"attribution_get_symptom_chain can show this diagnosis's decision graph"`
@@ -187,6 +201,8 @@ func (r *renderer) sites(sites []verdict.SiteView) []SiteOut {
 	return out
 }
 
+// reasonCounts64 lists counts by reason, sorted. The Service names the reasons, so past
+// maxReasonsShown the rest are summed into "other" and the total stays exact.
 func reasonCounts64(counts map[string]int64) []ReasonCount64 {
 	out := []ReasonCount64{}
 	for reason, count := range counts {
@@ -195,7 +211,33 @@ func reasonCounts64(counts map[string]int64) []ReasonCount64 {
 
 	sort.Slice(out, func(i, j int) bool { return out[i].Reason < out[j].Reason })
 
-	return out
+	if len(out) <= maxReasonsShown {
+		return out
+	}
+
+	var other int64
+
+	kept := []ReasonCount64{}
+
+	for _, item := range out {
+		if item.Reason == "other" || len(kept) == maxReasonsShown-1 {
+			other += item.Count
+			continue
+		}
+
+		kept = append(kept, item)
+	}
+
+	return append(kept, ReasonCount64{Reason: "other", Count: other})
+}
+
+// firstN keeps at most n items and says whether it cut.
+func firstN[T any](items []T, n int) ([]T, bool) {
+	if len(items) <= n {
+		return items, false
+	}
+
+	return items[:n], true
 }
 
 func (s *Server) renderDiagnosis(d *Diagnosis, in DiagnoseInput, session SessionOut, cached bool) (*DiagnoseOutput, error) {
@@ -207,8 +249,8 @@ func (s *Server) renderDiagnosis(d *Diagnosis, in DiagnoseInput, session Session
 	v := d.View
 	out := &DiagnoseOutput{
 		Job: d.Job, FenceMarker: r.fence.Marker(), DiagnosedAt: d.At.UTC().Format(time.RFC3339), Sources: d.Sources,
-		Partial: v.Partial, ResponsibleNodes: v.ResponsibleNodes, LogTextNodeHints: v.LogTextNodeHints,
-		NodePairs: v.NodePairs, Symptoms: []SymptomOut{}, Caveats: v.Caveats, Session: session,
+		Partial: v.Partial, Symptoms: []SymptomOut{}, Caveats: v.Caveats, Session: session,
+		ResponsibleTotal: len(v.ResponsibleNodes), HintsTotal: len(v.LogTextNodeHints), PairsTotal: len(v.NodePairs),
 		ChainAvailable: cached && v.Graph != nil,
 		Verdict: VerdictOut{
 			AttributionOutcome: v.Outcome, TerminalState: v.TerminalState, SubDomain: v.SubDomain,
@@ -216,6 +258,10 @@ func (s *Server) renderDiagnosis(d *Diagnosis, in DiagnoseInput, session Session
 			Detail: r.text(v.Detail),
 		},
 	}
+
+	out.ResponsibleNodes, out.ResponsibleCut = firstN(v.ResponsibleNodes, maxResponsibleShown)
+	out.LogTextNodeHints, out.HintsCut = firstN(v.LogTextNodeHints, maxHintsShown)
+	out.NodePairs, out.PairsCut = firstN(v.NodePairs, maxPairsShown)
 
 	if !v.OutcomeKnown {
 		out.Verdict.AttributionOutcome = r.text(v.Outcome)
@@ -310,12 +356,26 @@ func size(v any) int {
 	return len(raw)
 }
 
-// fitDiagnosis trims symptoms, last first, then the remaining symptoms' sites, until the
-// result fits 64 KiB. The verdict, root, caveats and evidence are never trimmed, and the
-// trim is said in symptoms_truncated.
+// fitDiagnosis trims symptoms, last first, until the result fits 64 KiB, and says so in
+// symptoms_truncated. The verdict, root, caveats and evidence are never trimmed: with the
+// node lists at their caps they fit on their own, which a test checks at the server's
+// limits. Should they not, the node lists are halved, pairs first, each saying so.
 func fitDiagnosis(out *DiagnoseOutput) {
 	for size(out) > output.MaxResultBytes && len(out.Symptoms) > 0 {
 		out.Symptoms, out.SymptomsTruncated = out.Symptoms[:len(out.Symptoms)-1], true
+	}
+
+	for size(out) > output.MaxResultBytes {
+		switch {
+		case len(out.NodePairs) > 0:
+			out.NodePairs, out.PairsCut = out.NodePairs[:len(out.NodePairs)/2], true
+		case len(out.LogTextNodeHints) > 0:
+			out.LogTextNodeHints, out.HintsCut = out.LogTextNodeHints[:len(out.LogTextNodeHints)/2], true
+		case len(out.ResponsibleNodes) > 0:
+			out.ResponsibleNodes, out.ResponsibleCut = out.ResponsibleNodes[:len(out.ResponsibleNodes)/2], true
+		default:
+			return
+		}
 	}
 }
 
@@ -326,8 +386,8 @@ type ChainNodeOut struct {
 	Time     *string          `json:"time"`
 	FileRef  *verdict.FileRef `json:"file_ref"`
 	Reason   *string          `json:"reason" jsonschema:"fenced; null when none"`
-	NodeType string           `json:"node_type"`
-	Action   string           `json:"action" jsonschema:"CREATED, MATCHED, REMOVED, PRUNED or UNKNOWN"`
+	NodeType string           `json:"node_type" jsonschema:"EXTRACTION, FILTER, SCRUB, REFINER, CASCADE_PRUNE, OUTCOME or UNKNOWN (also a type outside that enum)"`
+	Action   string           `json:"action" jsonschema:"CREATED, MATCHED, REMOVED, PRUNED or UNKNOWN (also an action outside that enum)"`
 	Symptom  string           `json:"symptom" jsonschema:"fenced"`
 	Index    int              `json:"index" jsonschema:"the node's index in the whole graph; edges and path_to_outcome use it"`
 }
@@ -415,6 +475,8 @@ func (s *Server) handleChain(_ context.Context, _ *mcp.CallToolRequest, in Chain
 	} else {
 		out.PathToOutcome = append(out.PathToOutcome, g.Path...)
 	}
+
+	out.Truncated = out.Truncated || g.PathCut
 
 	var matching []verdict.GraphNodeView
 

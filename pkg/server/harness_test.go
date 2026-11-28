@@ -321,6 +321,8 @@ type setup struct {
 	// limited keeps the diagnose interval; other tests lift it.
 	limited  bool
 	cacheMiB int64
+	// cancelGrace and shutdownGrace replace svcclient's 5 s and 10 s when set.
+	cancelGrace, shutdownGrace time.Duration
 }
 
 // copyTree copies a directory, making directories 0755 and files 0644 whatever git or the
@@ -414,7 +416,7 @@ func start(t *testing.T, opts setup) *harness {
 	if !opts.noService {
 		client, err = svcclient.New(svcclient.Config{
 			Host: "127.0.0.1", Port: fake.port(t), RequestTimeout: 10 * time.Second, CallTimeout: 30 * time.Second,
-			UserAgent: "nvidia-attribution-mcp/test",
+			UserAgent: "nvidia-attribution-mcp/test", CancelGrace: opts.cancelGrace, ShutdownGrace: opts.shutdownGrace,
 		})
 		require.NoError(t, err)
 	} else {

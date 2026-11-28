@@ -663,7 +663,8 @@ unit tests over an in-memory MCP session with a fake Service.
   so svcclient gives an in-flight POST the shutdown grace.
 - `cmd/nvidia-attribution-mcp`: now runs the server on stdio. `-h` (the credential claim comes from
   `server.CredentialClaim`), `-v` (version, Service API, upstream commit), `-d`, and one startup line on stderr.
-  SIGTERM, SIGINT and stdin EOF cancel with `svcclient.ErrShutdown`; the process then waits up to 16 s
+  SIGTERM, SIGINT and stdin EOF cancel with `svcclient.ErrShutdown` (for stdin EOF this was not yet true of a
+  running diagnosis: go-sdk cancels it first with `io.EOF`; fixed in the review below); the process then waits up to 16 s
   (10 s grace, 5 s DELETE, 1 s spare) for a running diagnosis.
 - `pkg/logroot/glance.go`: the cheap look list_jobs needs (one listing of each job's applog and syslog
   directory, through the same Lstat-then-open checks).
@@ -751,3 +752,111 @@ unit tests over an in-memory MCP session with a fake Service.
   the test that the client sends only its six pairs from that manifest.
 - README, AGENTS.md, SECURITY.md, docs/security.md, docs/mcp-standards.md, server.json and the skill.
 - `docs/design.md` is still untracked.
+
+## Step 2, review fixes (2026-11-28)
+
+The advisor's gate on stage Tools found three blocking problems and a list of smaller ones. Each was checked
+against the code first; all three blocking ones were confirmed.
+
+### The 64 KiB result cap was not enforced (blocking, confirmed)
+
+- Confirmed by reading: `handleDescribeJob` had no size check at all, and `fitDiagnosis` trimmed only symptoms,
+  while `responsible_nodes`, `log_text_node_hints` and `node_pairs` were unbounded. Two more unbounded parts were
+  found on the way: `entries_dropped` takes its reason names from the Service (any number of `[a-z0-9_]{1,40}`
+  keys), and `failure_domains` and `cancellation_actors` kept every repeat the Service sent.
+- diagnose: `responsible_nodes` at most 32, `log_text_node_hints` and `node_pairs` at most 8 each, each with
+  `<name>_total` and `<name>_truncated`. `entries_dropped` keeps 15 reasons and sums the rest as `other` (the total
+  stays exact). Enum lists and node pairs are deduplicated. `fitDiagnosis` still trims symptoms first; a safety
+  net then halves the node lists, pairs first, but the worst case never reaches it.
+- describe_job: each directory has `files_total` and `files_truncated`, and the result `files_truncated`. When
+  over 64 KiB, every directory is cut to the same largest length that fits (binary search on 0..64); totals stay
+  exact.
+- Tests at the server's own limits: `TestDescribeAtTheServersLimitsFitsTheCap` (64 nodes x 64 files, 253-byte
+  node names, 128-byte file names), `TestDiagnosisAtTheServersLimitsFitsTheCap` (4096 nodes with 253-byte names,
+  all bad, all hinted, all in pairs, 60 warnings at the longest resource, 100 drop reasons, 5000 repeated
+  domains, the largest catalog entry), and `TestNeverTrimmedPartFitsWithRoom`, which builds the never-trimmed part
+  at every cap with fenced text of `<` (six bytes each once JSON-escaped). It measures 57,176 bytes, under
+  64 KiB less 8 KiB.
+- Dead ends: the first caps (32/16/16) measured 63,512 bytes in that worst case, leaving no room; 51 warnings at
+  about 570 bytes each are the largest part. The first 4096-node reply was over the 16 MiB attribution cap because
+  every site carried a 400-character `<&` rule, which JSON writes at six bytes a character; only the root has it now.
+
+### root_symptom.node named one node of a pair (blocking, confirmed)
+
+- Confirmed: in `root()` every bad node site citing the root entry overwrote `view.Node`, so the last won
+  (workload-0069: `node-0069-peer-0002`; duplicate-file: `node-a`).
+- Now the node is set only when exactly one distinct job node cites the root line and the symptom is not
+  pair-only; otherwise null. The field description says so. Goldens updated: 0069 and duplicate-file now have
+  `node: null`. `TestRootNodeIsOneNodeOrNull` covers one node cited twice, two nodes, a pair-only symptom and a
+  demoted site.
+
+### Two tests passed with their control removed (blocking, confirmed)
+
+- `TestShutdownCancelsDiagnose`: now asserts error kind `cancelled` and the audit line (`failed`, `cancelled`).
+  Dead end: asserting "under 5 s" failed, because a parked GET gets the 10 s shutdown grace, which ends within
+  milliseconds of its own 10 s request timeout, so the kind was a race. The test now runs with a 1 s cancel grace
+  and a 3 s shutdown grace (new `setup` fields) and asserts 2 s < elapsed < 8 s: the shutdown grace, not the
+  cancel grace, and not the 10 s timeout. With the `AfterFunc` replaced by a no-op it fails (`not_responding`).
+- `TestCacheKeyFollowsTheFiles`: rewrites `application.log` with the same 70 bytes (`2.31` to `2.32`), then
+  writes the first bytes back and asserts a hit. With the SHA-256 left out of `cacheKey` it fails.
+
+### Smaller ones
+
+- **stdin EOF was not a shutdown for a running diagnosis** (confirmed): go-sdk cancels in-flight requests on a
+  read error with that error as the cause, so the handler saw `io.EOF` and svcclient gave the 5 s cancel grace.
+  `followShutdown` now derives from `context.WithoutCancel` and passes on the request's cause: Canceled and
+  DeadlineExceeded as they are, anything else (a read or write failure) as `svcclient.ErrShutdown`.
+  `TestConnectionLossIsAShutdown` checks the mapping; `TestClientGoneIsAShutdown` runs a session over this
+  server's `StdioTransport` on pipes, closes stdin mid-diagnosis and asserts the audit line's duration is the 3 s
+  shutdown grace, not the 1 s cancel grace (before the fix: 1.0 s), and that the DELETE still went. Dead end: the
+  SDK's in-memory transport does not cancel the server's handler when the client side closes, so that test needs
+  the stdio transport.
+- **Schema-refused calls skipped the limiter and the audit line** (confirmed): both moved into a receiving
+  middleware, `guardCalls`, ahead of the SDK's validation. Every tools/call is limited there; every
+  attribution_diagnose_job call gets an audit line, and one the schema refused gets `refused_invalid`. Its job is
+  written only when it matches the job pattern (else `(invalid)`), sources only from the enum.
+  `TestSchemaRefusedCallsAreLimitedAndAudited`; `TestBadArgumentsNeverReachTheServiceOrDisk` now counts one
+  `refused_invalid` per hostile diagnose call. SDK schema errors still carry the SDK's own text, no kind.
+- **Directory-level skips** (a symlinked `applog/`, `syslog/` or `syslog/<job_id>`) now count in
+  `ApplogSkipped` or the new `Inventory.SyslogSkipped`, so the diagnosis says `files_skipped`, not only a warning.
+  A node directory that is a symlink now counts in its own `skipped`. `TestASkippedSyslogDirectoryIsACaveat`.
+- **evidence.basis** is `host_logs` only for a syslog observation this server delivered; the injection golden is
+  now `workload_logs_only`. `TestHostBasisNeedsADeliveredSyslogObservation`.
+- **evidence.status vs partial:** the field description now says a requested source with no files makes status
+  partial while `partial` stays false.
+- **Chain tool:** a node type or action outside the enum shows as `UNKNOWN`, so it is in `stage_counts` and the
+  stage filter finds it (injection golden updated); a walk longer than 64 sets `truncated`.
+  `TestALongPathIsCutAndSaysSo`.
+- **describe_job** description and `partial` say files are only stat-ed, so an unreadable file is listed and
+  diagnose reports `read_error`. list_jobs `applog.bytes` says which 64 files it counts past 64.
+- **Clean** drops variation selectors and the other default-ignorable characters (Hangul fillers among them).
+- Audit `session` is `not_created` on every early failure, as on a cache hit. `observedBySource` removed. The
+  `fitDiagnosis` comment now says what it trims.
+- New tests for controls that had none: `TestBlameFromWorkloadLogsIsFlagged`, `TestCacheTTLAndBudget` (fake
+  clock), `TestVersionSkewIsACaveat`; `TestDiagnoseInterval` checks the audit lines of a cache hit and an
+  interval refusal; `TestToolCallsAreRateLimited` the `refused_rate` line; the 4096-node test the 50-warning cap.
+- Mutations, one at a time, each caught: list caps removed, `fitDescribe` removed, root node last-wins, cause
+  passed through, `AfterFunc` no-op, SHA-256 out of the key, the blame caveat removed, the path cut flag dropped,
+  basis without the delivered check, the syslog directory skips dropped, the middleware limiter off, the
+  `refused_invalid` line off, the session default off, the reason fold off, the enum dedupe off, Clean's new
+  ranges off.
+
+### Deviations, added
+
+- Caps the design does not give: `responsible_nodes` 32, `log_text_node_hints` 8, `node_pairs` 8,
+  `entries_dropped` 16 reasons. They are what fits beside the never-trimmed part at the longest names.
+- Audit outcome `refused_invalid` added.
+
+### Left open
+
+- No test of the chain tool's 64 KiB node trim, and none that the Service version is part of the cache key
+  (svcclient caches the version per client, so a fake cannot change it mid-test).
+- SDK schema errors still have no kind or next step.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`)
+
+- `go test -p 2 -count=1 ./...`: every package passes.
+- gofmt clean; `go vet` clean (also `-tags lab` and `GOARCH=amd64`); golangci-lint `0 issues`.
+- `make docs` regenerated `docs/tools.json` and `docs/tools.md`; `-update-scenarios` regenerated the goldens,
+  with the diffs above checked by hand.
+

@@ -45,6 +45,8 @@
         "fence_marker": "untrusted-text-00000000",
         "job": "workload-0069",
         "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
         "node_pairs": [
           {
             "dst_node": "node-0069-peer-0001",
@@ -55,8 +57,12 @@
             "src_node": "node-0069-peer-0001"
           }
         ],
+        "node_pairs_total": 2,
+        "node_pairs_truncated": false,
         "partial": false,
         "responsible_nodes": [],
+        "responsible_nodes_total": 0,
+        "responsible_nodes_truncated": false,
         "root_symptom": {
           "catalog": {
             "category": "distributed_comm",
@@ -78,7 +84,7 @@
             "node_index": null,
             "source": "applog"
           },
-          "node": "node-0069-peer-0002",
+          "node": null,
           "rule": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed\u003c/untrusted-text-00000000\u003e",
           "source": "applog",
           "symptom": "\u003cuntrusted-text-00000000\u003eCall to ibv_modify_qp failed: eno 110 timeout\u003c/untrusted-text-00000000\u003e",

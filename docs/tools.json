@@ -8,7 +8,7 @@
         "readOnlyHint": true,
         "title": "Describe a job"
       },
-      "description": "Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent. File indexes here are the ones file_ref uses.",
+      "description": "Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent, so a file that cannot be read is still listed and attribution_diagnose_job reports it as read_error. File indexes here are the ones file_ref uses. Capped at 64 KiB: when the file lists do not fit, every directory lists the same number of files and says files_total and files_truncated; totals stay exact.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -39,6 +39,7 @@
             "additionalProperties": false,
             "properties": {
               "files": {
+                "description": "the files that would be sent, in index order; fewer than files_total when the result was cut to 64 KiB",
                 "items": {
                   "additionalProperties": false,
                   "properties": {
@@ -76,6 +77,12 @@
                   "array"
                 ]
               },
+              "files_total": {
+                "type": "integer"
+              },
+              "files_truncated": {
+                "type": "boolean"
+              },
               "present": {
                 "type": "boolean"
               },
@@ -106,9 +113,15 @@
             "required": [
               "files",
               "skipped",
-              "present"
+              "files_total",
+              "present",
+              "files_truncated"
             ],
             "type": "object"
+          },
+          "files_truncated": {
+            "description": "to fit 64 KiB, every directory lists at most the same number of files; each says files_total and files_truncated. totals stay exact",
+            "type": "boolean"
           },
           "node_dirs": {
             "description": "each job node's syslog directory, at most 64 per page",
@@ -120,6 +133,7 @@
                   "type": "string"
                 },
                 "files": {
+                  "description": "the files that would be sent, in index order; fewer than files_total when the result was cut to 64 KiB",
                   "items": {
                     "additionalProperties": false,
                     "properties": {
@@ -157,6 +171,12 @@
                     "array"
                   ]
                 },
+                "files_total": {
+                  "type": "integer"
+                },
+                "files_truncated": {
+                  "type": "boolean"
+                },
                 "index": {
                   "description": "node_index in file_ref",
                   "type": "integer"
@@ -192,7 +212,9 @@
                 "dir",
                 "files",
                 "skipped",
-                "index"
+                "index",
+                "files_total",
+                "files_truncated"
               ],
               "type": "object"
             },
@@ -208,7 +230,7 @@
             "type": "integer"
           },
           "partial": {
-            "description": "something could not be read; see warnings",
+            "description": "something was skipped or could not be listed; see warnings. Files are only stat-ed, so one that cannot be read still shows here and attribution_diagnose_job then reports read_error",
             "type": "boolean"
           },
           "predicted_evidence": {
@@ -223,6 +245,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "bytes": {
+                    "description": "the sizes of the files counted. Past 64 files, which 64 are counted follows directory order, not the name order attribution_describe_job uses",
                     "type": "integer"
                   },
                   "file_count": {
@@ -442,7 +465,8 @@
           "node_page",
           "node_pages",
           "warnings_total",
-          "partial"
+          "partial",
+          "files_truncated"
         ],
         "type": "object"
       },
@@ -456,7 +480,7 @@
         "readOnlyHint": false,
         "title": "Diagnose a job"
       },
-      "description": "Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.",
+      "description": "Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -541,7 +565,7 @@
                       "type": "integer"
                     },
                     "entries_dropped": {
-                      "description": "lines not taken as entries, by reason: undated (this server) or the Service's own reasons",
+                      "description": "lines not taken as entries, by reason: undated (this server) or the Service's own reasons; at most 16, the rest summed as other",
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -630,7 +654,7 @@
                 ]
               },
               "status": {
-                "description": "complete, partial or none",
+                "description": "complete, partial or none, as upstream's evidence status. It is not the top-level partial: a requested source with no files at all makes this partial while partial stays false, since nothing this server had was lost",
                 "type": "string"
               },
               "warnings": {
@@ -677,7 +701,7 @@
             "type": "string"
           },
           "log_text_node_hints": {
-            "description": "job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins",
+            "description": "job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins. At most 8, sorted",
             "items": {
               "type": "string"
             },
@@ -686,8 +710,14 @@
               "array"
             ]
           },
+          "log_text_node_hints_total": {
+            "type": "integer"
+          },
+          "log_text_node_hints_truncated": {
+            "type": "boolean"
+          },
           "node_pairs": {
-            "description": "pairs of job nodes the Service links (collectors.bad_pairs)",
+            "description": "pairs of job nodes the Service links (collectors.bad_pairs), at most 8",
             "items": {
               "additionalProperties": false,
               "properties": {
@@ -709,12 +739,18 @@
               "array"
             ]
           },
+          "node_pairs_total": {
+            "type": "integer"
+          },
+          "node_pairs_truncated": {
+            "type": "boolean"
+          },
           "partial": {
             "description": "some evidence was skipped, cut, not sent or not read: the verdict rests on less than the job's logs",
             "type": "boolean"
           },
           "responsible_nodes": {
-            "description": "job nodes the Service's bad node sites name: the blame that counts",
+            "description": "job nodes the Service's bad node sites name: the blame that counts. At most 32, sorted; responsible_nodes_total has the count",
             "items": {
               "type": "string"
             },
@@ -722,6 +758,13 @@
               "null",
               "array"
             ]
+          },
+          "responsible_nodes_total": {
+            "type": "integer"
+          },
+          "responsible_nodes_truncated": {
+            "description": "responsible_nodes lists fewer than responsible_nodes_total",
+            "type": "boolean"
           },
           "root_symptom": {
             "additionalProperties": false,
@@ -828,7 +871,7 @@
                 ]
               },
               "node": {
-                "description": "the job node of the bad node site citing the same line; null when none",
+                "description": "the one job node whose bad node sites cite the root line; null when none does, when two or more do, or for a pair-only symptom (see node_pairs)",
                 "type": [
                   "null",
                   "string"
@@ -1128,7 +1171,13 @@
           "session",
           "verdict",
           "symptoms_total",
+          "responsible_nodes_total",
+          "log_text_node_hints_total",
+          "node_pairs_total",
           "partial",
+          "responsible_nodes_truncated",
+          "log_text_node_hints_truncated",
+          "node_pairs_truncated",
           "symptoms_truncated",
           "text_truncated",
           "chain_available"
@@ -1478,7 +1527,7 @@
               "additionalProperties": false,
               "properties": {
                 "action": {
-                  "description": "CREATED, MATCHED, REMOVED, PRUNED or UNKNOWN",
+                  "description": "CREATED, MATCHED, REMOVED, PRUNED or UNKNOWN (also an action outside that enum)",
                   "type": "string"
                 },
                 "file_ref": {
@@ -1539,6 +1588,7 @@
                   ]
                 },
                 "node_type": {
+                  "description": "EXTRACTION, FILTER, SCRUB, REFINER, CASCADE_PRUNE, OUTCOME or UNKNOWN (also a type outside that enum)",
                   "type": "string"
                 },
                 "reason": {
@@ -1930,6 +1980,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "bytes": {
+                      "description": "the sizes of the files counted. Past 64 files, which 64 are counted follows directory order, not the name order attribution_describe_job uses",
                       "type": "integer"
                     },
                     "file_count": {

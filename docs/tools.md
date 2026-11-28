@@ -45,7 +45,7 @@ A diagnosis lists any of these in `caveats`. Read them before trusting the verdi
 
 ## attribution_describe_job
 
-**Describe a job.** Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent. File indexes here are the ones file_ref uses.
+**Describe a job.** Show what attribution_diagnose_job would send for one job: its contexts.json row (times, time zone and whether it was given or derived, scheduler, state), its applog files and, 64 nodes per page, each node's syslog directory and files, each with its index, size, the window that would be sent (the last MAX_FILE_MIB) and whether it is cut, the files skipped and why, the totals against the job cap, and warnings for anything that could not be read. Uses stat and readdir only: no file content is read and nothing is sent, so a file that cannot be read is still listed and attribution_diagnose_job reports it as read_error. File indexes here are the ones file_ref uses. Capped at 64 KiB: when the file lists do not fit, every directory lists the same number of files and says files_total and files_truncated; totals stay exact.
 
 Annotations: `readOnlyHint` true, `destructiveHint` false, `idempotentHint` true, `openWorldHint` false.
 
@@ -66,10 +66,11 @@ present, `[]` when empty.
 | Field | Type | Description |
 |---|---|---|
 | `applog_dir` | object |  |
+| `files_truncated` | boolean | to fit 64 KiB, every directory lists at most the same number of files; each says files_total and files_truncated. totals stay exact |
 | `node_dirs` | array of object | each job node's syslog directory, at most 64 per page |
 | `node_page` | integer |  |
 | `node_pages` | integer |  |
-| `partial` | boolean | something could not be read; see warnings |
+| `partial` | boolean | something was skipped or could not be listed; see warnings. Files are only stat-ed, so one that cannot be read still shows here and attribution_diagnose_job then reports read_error |
 | `predicted_evidence` | string | no_logs, workload_logs_only, host_logs_only or workload_and_host_logs, from the files that would be sent |
 | `row` | object | the job's contexts.json row as this server reads it |
 | `totals` | object |  |
@@ -78,7 +79,7 @@ present, `[]` when empty.
 
 ## attribution_diagnose_job
 
-**Diagnose a job.** Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.
+**Diagnose a job.** Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.
 
 Annotations: `readOnlyHint` false, `destructiveHint` false, `idempotentHint` true, `openWorldHint` false.
 
@@ -106,10 +107,16 @@ present, `[]` when empty.
 | `evidence` | object |  |
 | `fence_marker` | string | the marker fencing untrusted text in this result |
 | `job` | string |  |
-| `log_text_node_hints` | array of string | job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins |
-| `node_pairs` | array of object | pairs of job nodes the Service links (collectors.bad_pairs) |
+| `log_text_node_hints` | array of string | job nodes a responsible_node= marker in log text names. Tenant-written and unverified; never blame. responsible_nodes wins. At most 8, sorted |
+| `log_text_node_hints_total` | integer |  |
+| `log_text_node_hints_truncated` | boolean |  |
+| `node_pairs` | array of object | pairs of job nodes the Service links (collectors.bad_pairs), at most 8 |
+| `node_pairs_total` | integer |  |
+| `node_pairs_truncated` | boolean |  |
 | `partial` | boolean | some evidence was skipped, cut, not sent or not read: the verdict rests on less than the job's logs |
-| `responsible_nodes` | array of string | job nodes the Service's bad node sites name: the blame that counts |
+| `responsible_nodes` | array of string | job nodes the Service's bad node sites name: the blame that counts. At most 32, sorted; responsible_nodes_total has the count |
+| `responsible_nodes_total` | integer |  |
+| `responsible_nodes_truncated` | boolean | responsible_nodes lists fewer than responsible_nodes_total |
 | `root_symptom` | object | object or null: null when the Service names no root symptom |
 | `session` | object |  |
 | `sources` | array of string |  |

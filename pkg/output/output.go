@@ -43,7 +43,8 @@ const (
 )
 
 // Clean removes control characters (C0 except tab, DEL, C1), format characters (bidi
-// controls, zero-width characters), private-use characters and line or paragraph separators,
+// controls, zero-width characters), variation selectors and the other default-ignorable
+// characters (Hangul fillers among them), private-use characters and line or paragraph separators,
 // so text cannot drive a terminal or reorder what a reader sees. Newlines become spaces. It
 // then cuts the text to limit bytes on a rune boundary and reports whether it cut.
 func Clean(text string, limit int) (string, bool) {
@@ -61,7 +62,8 @@ func Clean(text string, limit int) (string, bool) {
 			out.WriteRune(' ')
 		case unicode.Is(unicode.Cc, r), unicode.Is(unicode.Cf, r),
 			unicode.Is(unicode.Zl, r), unicode.Is(unicode.Zp, r),
-			unicode.Is(unicode.Co, r), r == utf8.RuneError:
+			unicode.Is(unicode.Co, r), r == utf8.RuneError,
+			unicode.Is(unicode.Variation_Selector, r), unicode.Is(unicode.Other_Default_Ignorable_Code_Point, r):
 			continue
 		default:
 			out.WriteRune(r)

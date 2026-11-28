@@ -101,6 +101,9 @@ type Sources struct {
 type Inventory struct {
 	Row           *Row
 	ApplogSkipped map[string]int
+	// SyslogSkipped counts syslog/ or syslog/<job_id> itself skipped (a symlink, not a
+	// directory, unreadable); node directories count in their own NodeDir.Skipped.
+	SyslogSkipped map[string]int
 	// Skipped counts every skip of the job, by kind, across both sources.
 	Skipped  map[string]int
 	Applog   []File
@@ -164,7 +167,8 @@ func (inv *Inventory) skip(counts map[string]int, resource, kind string, n int) 
 func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 	inv := &Inventory{
 		Row: row, Sources: sources, Applog: []File{}, Nodes: []NodeDir{}, Warnings: []Warning{},
-		ApplogSkipped: map[string]int{}, Skipped: map[string]int{}, Missing: map[string]int{},
+		ApplogSkipped: map[string]int{}, SyslogSkipped: map[string]int{}, Skipped: map[string]int{},
+		Missing: map[string]int{},
 	}
 
 	if sources.Applog {
@@ -176,7 +180,7 @@ func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 		// The top directory is checked too: os.Root would follow a symlinked applog/ inside
 		// the root, and this server follows no symlink at all. Each level is opened from the
 		// one above it, so a later swap of either for a symlink is not followed.
-		if top, ok := r.openDir(inv, r.root, "applog", "applog", map[string]int{}); ok {
+		if top, ok := r.openDir(inv, r.root, "applog", "applog", inv.ApplogSkipped); ok {
 			if job, ok := r.openDir(inv, top, row.JobID, "applog/"+row.JobID, inv.ApplogSkipped); ok {
 				files, present = r.listDir(inv, job, path.Join("applog", row.JobID), "applog/"+row.JobID, inv.ApplogSkipped)
 				_ = job.Close()
@@ -203,8 +207,8 @@ func (r *Root) Inventory(row *Row, sources Sources) *Inventory {
 
 		var job *os.Root
 
-		if top, ok := r.openDir(inv, r.root, "syslog", "syslog", map[string]int{}); ok {
-			job, inv.SyslogPresent = r.openDir(inv, top, row.JobID, "syslog/"+row.JobID, map[string]int{})
+		if top, ok := r.openDir(inv, r.root, "syslog", "syslog", inv.SyslogSkipped); ok {
+			job, inv.SyslogPresent = r.openDir(inv, top, row.JobID, "syslog/"+row.JobID, inv.SyslogSkipped)
 			_ = top.Close()
 		}
 
@@ -309,13 +313,13 @@ func (r *Root) openDirFrom(inv *Inventory, parent dirLookup, name, resource stri
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, false
 	case err != nil:
-		inv.warn(resource, KindReadError)
+		inv.skip(counts, resource, KindReadError, 1)
 		return nil, false
 	case info.Mode()&fs.ModeSymlink != 0:
-		inv.skip(map[string]int{}, resource, KindSymlink, 1)
+		inv.skip(counts, resource, KindSymlink, 1)
 		return nil, false
 	case !info.IsDir():
-		inv.skip(map[string]int{}, resource, KindNotRegular, 1)
+		inv.skip(counts, resource, KindNotRegular, 1)
 		return nil, false
 	}
 
