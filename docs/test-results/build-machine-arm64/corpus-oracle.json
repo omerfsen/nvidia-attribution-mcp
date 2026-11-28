@@ -89,6 +89,6 @@
     "service_log_read": true
   },
   "claim": "Upstream's own end-to-end oracle (.ci/run-end-to-end-tests.sh at the pin) applied to this server's answers.",
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:34Z"
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:24:55Z"
 }

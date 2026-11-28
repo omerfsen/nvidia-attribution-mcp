@@ -3,7 +3,7 @@
     "arguments": {
       "job": "workload-0001"
     },
-    "duration_ms": 5021,
+    "duration_ms": 5010,
     "is_error": true,
     "message": "not_responding: the Service did not answer in time; check it with attribution_service_status, and raise ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS if it is only slow",
     "tool": "attribution_diagnose_job"
@@ -21,7 +21,7 @@
       "observations_sent": 0,
       "observations_failed": 0,
       "observations_duplicate": 0,
-      "duration_ms": 876,
+      "duration_ms": 836,
       "cache_hit": false
     },
     "cancel_to_audit_ms": 20,
@@ -30,11 +30,11 @@
   "case": "never-answering",
   "claim": "A loopback address that accepts and never answers: each of call, cancel and stdin close ends within its own bound.",
   "connections_accepted_by_the_silent_listener": 4,
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:52Z",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:25:14Z",
   "status": {
     "arguments": {},
-    "duration_ms": 5009,
+    "duration_ms": 5007,
     "is_error": false,
     "result": {
       "cache": {
@@ -73,10 +73,10 @@
           "blueprint-v0.1.0",
           "attribution-lib-v0.5.0"
         ],
-        "version": "52061f3"
+        "version": "dd92161"
       },
       "service": {
-        "address": "127.0.0.1:43715",
+        "address": "127.0.0.1:44711",
         "compatible": false,
         "configured": true,
         "error_kind": "not_responding",
@@ -104,9 +104,9 @@
       "observations_sent": 0,
       "observations_failed": 0,
       "observations_duplicate": 0,
-      "duration_ms": 875,
+      "duration_ms": 876,
       "cache_hit": false
     },
-    "close_to_exit_ms": 2
+    "close_to_exit_ms": 1
   }
 }

@@ -962,7 +962,8 @@ evals. No server code changed in this stage; the binary under test is commit `52
 - `tests/e2e/` (build tag `e2e`, `make e2e`): the suite runs one test at a time against `make lab-up`, each
   test starting the binary with only the settings it names (no PATH, HOME or proxy variables), and writes
   `docs/test-results/build-machine-arm64/` when `E2E_RESULTS` is set, after a check that no host name, home
-  or temporary path is in it.
+  or temporary path is in it. (Corrected in step 4b: the host-name part of that check was skipped for host
+  names of three characters or fewer, so it did not run on this machine; `evals.json` had no check at all.)
   - `TestCorpusAgainstUpstreamsOracle`: service_status (reachable, 2.0.0, owner check passed, 118 valid jobs),
     list_jobs paged must equal the manifest's 118 ids, then each job diagnosed once (cache off, interval 1 s,
     `max_symptoms` 50). Upstream's checks from `.ci/run-end-to-end-tests.sh`, this server's own checks, and
@@ -974,7 +975,9 @@ evals. No server code changed in this stage; the binary under test is commit `52
     Service counts the first observation, sends a second diagnose (must be `busy`), waits 0.5 s so the next
     8 MiB POST is in flight, then SIGTERM. Asserted: audit outcome `failed`/`cancelled` (a normal finish is
     `ok`), fewer observations sent than files, more observations landed after the signal than at it (the
-    grace), one create, one delete, no attribution, a final DELETE 404, exit under 16 s.
+    grace), one create, one delete, no attribution, a final DELETE 404, exit under 16 s. (Corrected in step
+    4b: "landed after the signal" does not show the grace, because the Service finishes an abandoned POST by
+    itself.)
   - `TestANeverAnsweringAddress`: a loopback listener that accepts and never writes. Call: `not_responding`
     in under 8 s. Cancel: audit `cancelled` under 2 s after `notifications/cancelled`, no reply for the
     cancelled id. stdin close: exit under 3 s.
@@ -1033,8 +1036,10 @@ evals. No server code changed in this stage; the binary under test is commit `52
   has answered. No change was needed.
 - **Mutations, each through `-overlay` builds of the binary, one at a time:** the owner check made to return
   nil fails `TestASquatterIsRefused` (the squatter gets connections, the call ends `not_responding`); the
-  shutdown grace set to 1 ms fails `TestSIGTERMWhileTheServiceIsBusy` (the in-flight observation never
-  lands, the counters and the delete differ). With the real binary both pass. Not mutated: the cancel check,
+  shutdown grace set to 1 ms fails `TestSIGTERMWhileTheServiceIsBusy`. With the real binary both pass.
+  (Corrected in step 4b: the reason given here was wrong. The 1 ms mutant failed only on session `pending`,
+  because the DELETE sent mid-ingest hit its 5 s timeout; the observation landed and the counters matched,
+  and with the signal 1.5 s after the first observation the mutant passed the whole test.) Not mutated: the cancel check,
   whose failure would show as `not_responding` after 5 s, which the test's kind and time asserts reject.
 - The first `make e2e` result files said `25ab7dd-dirty` as the version (the Makefile was edited and not
   committed). The suite was committed first and the results rewritten from a clean build of `52061f3`.
@@ -1047,6 +1052,7 @@ evals. No server code changed in this stage; the binary under test is commit `52
 - **Root symptom and root file_ref checks** as described above, instead of equality for all 118.
 - **Owner check in the corpus run against uid 0:** `docker-proxy` holds the published port (step 0). The
   check against uid 10001 inside the Service's network namespace needs the server's image (topology B).
+  (Corrected in step 4b: it does not need the server's image; it runs now with the lab image as a base.)
 - **Results:** `docs/test-results/build-machine-arm64/`, not `pi5/`, as this stage was told to label the
   machine. One compact `corpus.json` plus five full diagnose results, not 118 full results.
 - **Evals:** question 6 asks for a count ("0") and question 3 for `SOURCE>DESTINATION` pairs, so a direct
@@ -1062,3 +1068,88 @@ evals. No server code changed in this stage; the binary under test is commit `52
   ./tests/...` `0 issues`, `go vet -tags e2e` and `-tags evals`; `make test`: every package passes.
 - Not run: SIGKILL (no ledger in v0.1.0), the image e2e and the permission manifest (no image yet), CI, the
   generated hostile jobs other than the injection job, amd64, the race detector.
+
+## Step 4b: E2E fixes after the advisor's gate (2026-11-28)
+
+The advisor gated step 4 and found the SIGTERM test and the corpus test weaker than claimed. Each point was
+checked against the code before changing anything; every one was right. No server code changed; the binary
+under test is commit `dd92161`.
+
+### What was wrong, checked
+
+- **SIGTERM did not prove the grace.** Read `svcclient.Diagnose` and `graceContext`: with no grace the
+  in-flight POST is cancelled at once, but the Service keeps ingesting the abandoned body, so it still lands
+  and the Service's counters, the one delete and the final 404 read the same. The only assertion the 1 ms
+  mutant failed was session `deleted`, and only because the DELETE sent mid-ingest timed out at 5 s while
+  the 8 MiB ingest took 5.1 to 5.7 s: a Service about 20% faster would pass the mutant. Confirmed here:
+  the mutant with the signal at 1.5 s instead of 0.5 s, every old assertion, passes.
+- **The corpus root line check could not fail on a wrong line.** It compared the cited line with the first
+  marker line and accepted any other line of the same file. Reading the staged files for the committed run:
+  109 of the 114 log-cited roots cite a line that holds `evidence_marker`, and the other five are
+  0046-0048 (the `illegal memory access` line) and 0067, 0068 (another `Lost connection to GPU` line). The
+  README's 102/12 counted "first marker line", not "line holds the marker".
+- **Decision 4 was not pinned:** the node-difference check accepted any job whose union matched, and
+  `node_outside_job` as the reason for any job.
+- **The host-name leak check** skipped names of three characters or fewer, and this machine's is three.
+  `evals.json` had no leak check. The machine label was the constant `build machine (arm64)`.
+- **The leak proof** read the Service's counters after the test's own DELETEs.
+- **The Service-log check** passed without reading the log when `LAB_CONTAINER` was unset.
+- **The owner check against uid 10001** was said to need the server's image; the advisor ran it with a stock
+  image in the Service's network namespace, and so does the new test.
+
+### What changed
+
+- `TestSIGTERMWhileTheServiceIsBusy` starts the server with `-d` and reads its per-call debug lines. New
+  assertions: `observations_failed` 0; observations sent equal landed-at-signal plus one; every observation
+  line 201; the in-flight observation's line is after the signal; one DELETE, after that POST, 204, under
+  2 s. The result file keeps `observations_failed` and the debug-line values.
+- `TestCorpusAgainstUpstreamsOracle`: the cited line's text must hold `evidence_marker`, except for the five
+  named jobs, whose line must hold a named substring; the four `slurm_info` roots are pinned by id; the
+  `XID-31` prefix match is accepted only when the manifest says `XID-31`, and the counts must be 100 and 18;
+  the six responsible-node differences are pinned (0043, 0044, 0079, 0080: empty `responsible_nodes`, the
+  manifest node in `log_text_node_hints`; 0073, 0074: both empty with `node_outside_job`) and every other job
+  must equal the manifest; counters read before the direct DELETEs; `LAB_CONTAINER` required.
+- New `TestOwnerCheckAgainstTheServicesOwnSocket`: `docker run --network=container:<lab> --user 65532:65532
+  --read-only --cap-drop=ALL --security-opt=no-new-privileges`, the binary and the log root mounted
+  read-only, the lab image as a base with the binary as entrypoint (no other image needed), URL
+  `127.0.0.1:8000`. uid 10001: passed, 2.0.0, a diagnosis, session deleted. uid 0: `wrong_owner`, nothing
+  sent.
+- New `TestGeneratedJobs` (design L3 generated jobs): clean Pass, Pass with no logs (`pass_without_evidence`,
+  `scheduler_state_only`), CANCELLED with `cancelled_by` (`cancelled`/`workload_owner`), invalid UTF-8 plus a
+  1 MB line (`fail`/`hardware`, complete), a 9 MiB applog (`partial`, `files_cut`).
+- New `TestIntervalCacheAndChain`: `rate_limited` with audit `refused_interval`, a cache hit with no session,
+  the symptom chain and `list_jobs` `cached_verdict`, and nothing sent to the Service by any of the four.
+- Leak check: the host name and the user name as whole words, at any length; the same check before
+  `evals.json` is written. The machine label is `RESULTS_LABEL` (the Makefile passes it; its default is now
+  `build-machine-<GOARCH>`), or `build machine (<GOARCH>)`.
+
+### Facts found, failures and dead ends
+
+- A first Makefile edit through `sed` was stopped by a shell safety check (it misread the `$$` in the
+  recipe); the edit was made with the editor instead. Nothing was run.
+- Both clean Pass jobs carry the caveat `catalog_entry_missing`. Not looked into in this step.
+- The root line of 0067 and 0068 moved again (lines 8 and 5 this run; 4 and 5 committed before; 9 and 9 in
+  the advisor's run), as step 4 found. The named-substring rule covers every one of the eight lines.
+- `docs/design.md` stays untracked.
+
+### Mutations (overlay builds kept in the scratchpad, never in the repo)
+
+- Shutdown grace 1 ms, signal at 0.5 s: fails (session `pending`, `observations_failed` 1, observation 2
+  `cancelled`, DELETE `not_responding` after 5.0 s, and the counters). Signal at 1.5 s (test overlay): fails
+  (`observations_failed` 1, observation 2 `cancelled`, DELETE waited 4.1 s). The real binary passes at both.
+- Every line number one too high (`pkg/entries/lines.go`): the corpus test fails, 110 jobs flagged (the
+  others are the four `slurm_info` roots and jobs whose next line holds the same text).
+- The `responsible_node=` marker also feeding `responsible_nodes` (`pkg/verdict/project.go`): the corpus test
+  fails with exactly 0043, 0044, 0079 and 0080.
+
+### Tests run (build machine, `nice -n 10`, one test at a time)
+
+- `make lab-up`, the four new or changed tests against the real binary, the three mutants, then `make e2e`:
+  all 10 tests pass (154.0 s, corpus 123.9 s; outcomes 70/27/14/5/2; root symptoms 100/18; root lines
+  109 marker, 5 named, 4 no ref; six pinned node differences; 118 creates, deletes and attributions, 326
+  observations, every final DELETE 404; SIGTERM: observation 201 5.0 s after the signal, DELETE 204 in 7 ms,
+  exit 5.1 s; never-answering 5010 ms, cancel 20 ms, stdin close 1 ms). `make evals`: 10 of 10 (8.8 s).
+  `make lab-down`.
+- `go vet -tags e2e` and `-tags evals`, gofmt, `golangci-lint run --build-tags e2e,evals ./tests/...`:
+  `0 issues`. No package outside `tests/` changed.
+- A hand grep of the result files for the host name, the user name, the home path and `/tmp/`: none.

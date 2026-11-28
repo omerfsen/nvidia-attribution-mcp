@@ -10,7 +10,7 @@
       "serverInfo": {
         "name": "nvidia-attribution",
         "title": "NVIDIA Attribution",
-        "version": "52061f3"
+        "version": "dd92161"
       },
       "supportedVersions": [
         "2026-07-28",
@@ -41,6 +41,6 @@
     "unknown_tool_code": -32602
   },
   "claim": "Raw JSON-RPC to the built binary on stdio, Service configured.",
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:53Z"
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:25:25Z"
 }

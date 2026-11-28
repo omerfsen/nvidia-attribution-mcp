@@ -1,8 +1,8 @@
 # Test results: build machine (arm64)
 
 Written by `make e2e` and `make evals`: the built server binary, spoken to over MCP on stdio as a client
-would, against the real lab Service. Real output from one run on 2026-11-28; the binary is commit `52061f3`
-(`summary.json`).
+would, against the real lab Service. Real output from one run on 2026-11-28; the binary is commit `dd92161`
+(`summary.json`). Each file's `machine` field is the run's `RESULTS_LABEL`.
 
 | | |
 |---|---|
@@ -26,27 +26,40 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
 - **This server's own claims over the same run** (`corpus-ours.json`, `corpus.json`):
   - every root symptom equals the manifest's `root_cause_symptom` (100 jobs), or the manifest writes only its
     leading part (18 jobs: `XID-31` for the Service's `XID-31-MMU_ERR_FLT`);
-  - every root `file_ref` names the manifest's `evidence_path` file. On 102 jobs it is the line holding
-    `evidence_marker`; on 12 it is another line of the same file that the Service cited for the root (the
-    server only maps a site to a line whose text holds the site's own `line`). 4 roots (0065, 0066, 0101, 0111)
-    are sites the Service built from the scheduler state (`slurm_info`), so there is no file line to cite.
-    The 102/12 split moved between runs (105/9 on an earlier run): after a Service restart the Service cited
-    another line of the root symptom for 0067, 0068 and 0069. The root symptom and the file did not change;
+  - every root `file_ref` names the manifest's `evidence_path` file, and the test reads the cited line's text.
+    On 109 jobs that line holds `evidence_marker`. On 5 jobs the Service cites another line, and the test
+    names the text that line must hold: 0046, 0047 and 0048 cite the `CUDA error: an illegal memory access
+    was encountered` line after the marker line; 0067 and 0068 cite another of the job's eight `Lost
+    connection to GPU` lines (lines 8 and 5 in this run, 4 and 5 in an earlier one: which one moves after a
+    Service restart). 4 roots (0065, 0066, 0101, 0111) are sites the Service built from the scheduler state
+    (`slurm_info`), so there is no file line to cite. Any other job, line or source fails the test; so does a
+    root that only the manifest's `XID-31` prefix matches on a job that is not one of the 18 XID-31 jobs, and
+    the root symptom counts must be 100 equal and 18 prefix. A build that numbers every line one too high
+    fails it (110 jobs flagged);
   - evidence `complete` and the session `deleted` for all 118; 0101 to 0120 all name node-0101;
-  - 6 jobs' `responsible_nodes` differ from the manifest, each with its stated reason: 0043, 0044, 0079 and
-    0080 name the node only in the tenant-written marker (`log_text_node_hints`); for 0073 and 0074 the
+  - 6 jobs' `responsible_nodes` differ from the manifest, each pinned by the test: 0043, 0044, 0079 and 0080
+    have empty `responsible_nodes` and the manifest's node in `log_text_node_hints` (the tenant-written
+    marker; owner decision 4); 0073 and 0074 have both empty with the caveat `node_outside_job`, because the
     Service names `127.0.0.1` (from "Connect to 127.0.0.1" in the log text, seen in a direct probe of the
-    Service), which is not a job node, so it is dropped with the caveat `node_outside_job`.
+    Service), which is not a job node. Every other job must equal the manifest. A build where the marker also
+    feeds `responsible_nodes` fails it (0043, 0044, 0079, 0080 flagged).
 - **No session leaks** (`corpus-leaks.json`): 118 audit lines, each `ok` and `deleted`; a final DELETE of
-  every audited attributor ID answers 404; the Service's own counters show 118 creates, 118 attributions,
-  118 deletes and 326 observations, all 2xx, the same 326 the audit lines count.
-- **SIGTERM while the Service is busy** (`sigterm-while-busy.json`): a generated job of six 8 MiB syslog files.
-  SIGTERM was sent while the first 8 MiB observation was being ingested. The audit line says `failed` /
-  `cancelled` with 2 of 7 observations sent, which a normal finish (`ok`) cannot produce; the observation in
-  flight at the signal still completed on the Service (1 landed at the signal, 2 after), no new one started,
-  no verdict was asked for, the one session was deleted (a final DELETE answers 404), and the process exited
-  5.1 s after the signal. A second diagnose call during the run was refused `busy` and never reached the
-  Service (one create). The client got no reply to the interrupted call: the connection closed.
+  every audited attributor ID answers 404; the Service's own counters, read before those final DELETEs, show
+  118 creates, 118 attributions, 118 deletes and 326 observations, all 2xx, the same 326 the audit lines
+  count.
+- **SIGTERM while the Service is busy** (`sigterm-while-busy.json`): a generated job of six 8 MiB syslog files,
+  the server started with `-d` (one stderr line per Service call: route, status, seconds). SIGTERM was sent
+  0.6 s after the first observation landed, while the second 8 MiB observation was being ingested. The audit
+  line says `failed` / `cancelled` with 2 of 7 observations sent and `observations_failed` 0, which a normal
+  finish (`ok`) cannot produce. What only the shutdown grace produces: the observation in flight at the
+  signal answered 201 5.0 s after the signal, and the DELETE went after it and answered 204 in 7 ms. The
+  Service finishes an abandoned POST by itself, so its counters (1 landed at the signal, 2 after), the one
+  delete and the final 404 would read the same without the grace; with the grace set to 1 ms the test fails
+  either way the signal falls (0.5 s or 1.5 s after the first observation): the POST is `cancelled`, the audit
+  counts it failed, and the DELETE waits 4 to 5 s inside the Service or times out (`pending`). No new
+  observation started, no verdict was asked for, and the process exited 5.1 s after the signal. A second
+  diagnose call during the run was refused `busy` and never reached the Service (one create). The client got
+  no reply to the interrupted call: the connection closed.
 - **An address that never answers** (`never-answering.json`): a loopback listener that accepts and never
   writes. The call ends `not_responding` at the 5 s probe timeout (not the 60 s request timeout); a
   `notifications/cancelled` ends the work 20 ms later (audit `cancelled`) with no reply to the cancelled
@@ -54,6 +67,22 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
 - **The owner check** (`owner-check.json`): a listener of this user, with the server told the Service runs as
   uid 10001, is refused `wrong_owner` and gets no connection. The lab port is refused for uid 10001 too, with
   no request reaching the Service, because Docker's `docker-proxy` (uid 0) holds the published port.
+- **The owner check against the Service's own socket** (`owner-check-service-socket.json`): the static binary
+  in a container that shares the lab Service's network namespace (`--network=container:`, uid 65532,
+  read-only, no capabilities, the log root mounted read-only, the lab image used only as a base), pointed at
+  the Service's own port 8000. Told uid 10001: owner check `passed`, Service 2.0.0, a diagnosis of
+  workload-0001 (Fail InfraHW, session deleted), `writable_warning` false. Told uid 0: `wrong_owner`, and no
+  Service counter moved.
+- **Generated jobs** (`generated-jobs.json`): jobs the corpus lacks, each diagnosed once. COMPLETED with benign
+  logs: `Pass`, evidence `complete`, no `pass_without_evidence`. COMPLETED with no logs: `pass` with the caveat
+  `pass_without_evidence` and basis `scheduler_state_only`. CANCELLED with `cancelled_by`: `cancelled` /
+  `workload_owner`. Invalid UTF-8 and a 1 MB line beside an XID 79 line: `fail` / `hardware`, evidence
+  `complete`. A 9 MiB application log: `partial` with `files_cut`. Both Passes also carry
+  the caveat `catalog_entry_missing`; whether a clean Pass should is left to a later stage.
+- **Interval, cache and chain** (`interval-cache-chain.json`): with a 30 s interval, a second new diagnosis is
+  refused `rate_limited` (audit `refused_interval`); a repeat of the first is served from the cache (no
+  session, audit `cache_hit`); `attribution_get_symptom_chain` reads the cached diagnosis (3 decision nodes);
+  `list_jobs` shows the `cached_verdict`. None of the four sent anything to the Service.
 - **Gate and stopped Service** (`diagnose-tools-gate.json`, `service-stopped.json`): with no Service configured
   only the five read tools are registered; with nothing listening, diagnose answers `not_running` at once.
 - **The wire** (`wire.json`): raw JSON-RPC on the binary's stdio: `server/discover` with `resultType`,
@@ -68,20 +97,19 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
 ## What these do not prove
 
 - **The corpus is synthetic, and every job in it fails.** There is no Pass, no cancelled job and no
-  health_check in it, and its logs are a few lines per file. Real logs, real scale and real hardware are not
-  tested.
-- **The owner check against the Service itself.** The corpus run checked the port against uid 0, which is
-  `docker-proxy`, not the Service. The run line where the server shares the Service's network namespace and
-  checks uid 10001 (topology B) needs the server's image, which does not exist yet.
+  health_check in it, and its logs are a few lines per file; the five generated jobs above are the only Pass
+  and cancel the real Service has seen. Real logs, real scale and real hardware are not tested.
+- **The owner check through the server's own image.** The check against uid 10001 above runs the binary in
+  a container of the lab image; the server's image (topology B) does not exist yet.
 - **The image** (L4), the permission manifest (`deploy/compose.yaml`) and CI were not run: none exists yet.
 - **Upstream's responsible-node method over raw replies.** This server never returns a node outside the job,
   so the comparison above is the union of its two fields. Upstream's own method would store `127.0.0.1` for
   0073 and 0074; upstream's script does not assert those jobs.
 - **SIGKILL.** Not run: v0.1.0 keeps no ledger, and a killed process leaves its one session to the
   Service's 24-hour expiry.
-- **Generated hostile jobs** other than the one injection job of the evals (benign COMPLETED, no logs,
-  U+2028, superscript digits, invalid UTF-8, a 1 MB line, a cut file, a job over the job cap): covered only by
-  unit tests and scenario goldens, not through the real Service.
+- **Generated hostile jobs** other than those above and the injection job of the evals (U+2028, superscript
+  digits, a job over the job cap): covered only by unit tests and scenario goldens, not through the real
+  Service.
 - **A model.** The evals are solved by a script making the same tool calls, not by a model; they show the
   answers are reachable with the tools, not that a model finds them.
 - **amd64**, the race detector (the build machine's address space cannot run it), and any other Service
@@ -97,9 +125,10 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
 | `corpus-ours.json` | this server's checks, with every difference and its reason |
 | `corpus-leaks.json` | the session leak proof |
 | `diagnose-workload-*.json` | five full diagnose results from the corpus run (0001, 0004, 0069, 0079, 0101) |
-| `sigterm-while-busy.json`, `never-answering.json`, `owner-check.json`, `service-stopped.json`, `diagnose-tools-gate.json` | the failure paths |
+| `sigterm-while-busy.json`, `never-answering.json`, `owner-check.json`, `owner-check-service-socket.json`, `service-stopped.json`, `diagnose-tools-gate.json`, `interval-cache-chain.json` | the failure paths, the owner check and the interval |
+| `generated-jobs.json` | the generated jobs the corpus lacks |
 | `wire.json` | the raw protocol checks |
 | `evals.json` | the eval answers as the tools gave them |
 
-Rerun: `make lab-up`, `make e2e`, `make evals`, `make lab-down` (about 2.5 minutes on this machine, most of it
-the one-second interval between the 118 diagnoses; each diagnosis took 160 ms at the median, 425 ms at most).
+Rerun: `make lab-up`, `make e2e`, `make evals`, `make lab-down` (about 2.6 minutes on this machine, most of it
+the one-second interval between the 118 diagnoses; each diagnosis took 150 ms at the median, 213 ms at most).

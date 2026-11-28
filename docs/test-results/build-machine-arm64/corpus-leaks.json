@@ -10,6 +10,6 @@
     "service_2xx_observations": 326
   },
   "claim": "Every session opened was deleted: the audit lines, a final DELETE of each ID, and the Service's own request counters.",
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:34Z"
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:24:55Z"
 }

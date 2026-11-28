@@ -13,22 +13,22 @@
     },
     "service_requests_seen": 0
   },
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:53Z",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:25:14Z",
   "squatter": {
     "connections_accepted": 0,
     "diagnose": {
       "arguments": {
         "job": "workload-0001"
       },
-      "duration_ms": 2,
+      "duration_ms": 3,
       "is_error": true,
       "message": "wrong_owner: the Service port is not held by the user ATTRIBUTION_MCP_SERVICE_UID names, so nothing was sent; check which process holds the port",
       "tool": "attribution_diagnose_job"
     },
     "status": {
       "arguments": {},
-      "duration_ms": 3,
+      "duration_ms": 2,
       "is_error": false,
       "result": {
         "cache": {
@@ -67,10 +67,10 @@
             "blueprint-v0.1.0",
             "attribution-lib-v0.5.0"
           ],
-          "version": "52061f3"
+          "version": "dd92161"
         },
         "service": {
-          "address": "127.0.0.1:38277",
+          "address": "127.0.0.1:33385",
           "compatible": false,
           "configured": true,
           "error_kind": "wrong_owner",

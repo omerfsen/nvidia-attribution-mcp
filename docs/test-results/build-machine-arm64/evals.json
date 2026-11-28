@@ -1,7 +1,7 @@
 {
   "case": "evals",
   "claim": "Each answer in docs/evals/evals.xml worked out with the tools through the binary against the real Service (tool_calls counts retries after an interval refusal). A script solved them, not a model.",
-  "machine": "build machine (arm64)",
+  "machine": "build-machine-arm64",
   "questions": [
     {
       "answer": "XID-171-UNCORRECTABLE_DRAM_ERROR on node-0001",
@@ -74,5 +74,5 @@
       "tool_calls": 2
     }
   ],
-  "recorded": "2026-11-28T21:31:03Z"
+  "recorded": "2026-11-28T22:25:46Z"
 }

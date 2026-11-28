@@ -5,6 +5,7 @@
     "repeat_offender_missing": [],
     "responsible_node_differences_from_manifest": [
       {
+        "as_pinned": true,
         "job": "workload-0043",
         "log_text_node_hints": [
           "node-0201"
@@ -16,6 +17,7 @@
         "responsible_nodes": []
       },
       {
+        "as_pinned": true,
         "job": "workload-0044",
         "log_text_node_hints": [
           "node-0202"
@@ -27,6 +29,7 @@
         "responsible_nodes": []
       },
       {
+        "as_pinned": true,
         "job": "workload-0073",
         "log_text_node_hints": [],
         "manifest": [
@@ -36,6 +39,7 @@
         "responsible_nodes": []
       },
       {
+        "as_pinned": true,
         "job": "workload-0074",
         "log_text_node_hints": [],
         "manifest": [
@@ -45,6 +49,7 @@
         "responsible_nodes": []
       },
       {
+        "as_pinned": true,
         "job": "workload-0079",
         "log_text_node_hints": [
           "node-0079"
@@ -56,6 +61,7 @@
         "responsible_nodes": []
       },
       {
+        "as_pinned": true,
         "job": "workload-0080",
         "log_text_node_hints": [
           "node-0080"
@@ -67,18 +73,18 @@
         "responsible_nodes": []
       }
     ],
-    "responsible_node_differences_unexplained": [],
+    "responsible_node_mismatches": [],
     "root_file_ref_matches": {
-      "marker_line": 102,
-      "no_file_ref": 4,
-      "same_file_other_line": 12
+      "marker_in_line": 109,
+      "named_other_line": 5,
+      "no_file_ref": 4
     },
     "root_file_ref_not_on_marker_line": [
       {
         "evidence_marker_line": 1,
         "evidence_path": "applog/workload-0046/application.log",
         "job": "workload-0046",
-        "match": "same_file_other_line",
+        "match": "named_other_line",
         "root_file": "applog/workload-0046/application.log",
         "root_line": 2,
         "root_source": "applog"
@@ -87,7 +93,7 @@
         "evidence_marker_line": 1,
         "evidence_path": "applog/workload-0047/application.log",
         "job": "workload-0047",
-        "match": "same_file_other_line",
+        "match": "named_other_line",
         "root_file": "applog/workload-0047/application.log",
         "root_line": 2,
         "root_source": "applog"
@@ -96,26 +102,8 @@
         "evidence_marker_line": 1,
         "evidence_path": "applog/workload-0048/application.log",
         "job": "workload-0048",
-        "match": "same_file_other_line",
+        "match": "named_other_line",
         "root_file": "applog/workload-0048/application.log",
-        "root_line": 2,
-        "root_source": "applog"
-      },
-      {
-        "evidence_marker_line": 1,
-        "evidence_path": "applog/workload-0053/application.log",
-        "job": "workload-0053",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0053/application.log",
-        "root_line": 2,
-        "root_source": "applog"
-      },
-      {
-        "evidence_marker_line": 1,
-        "evidence_path": "applog/workload-0054/application.log",
-        "job": "workload-0054",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0054/application.log",
         "root_line": 2,
         "root_source": "applog"
       },
@@ -141,64 +129,19 @@
         "evidence_marker_line": 2,
         "evidence_path": "syslog/workload-0067/node-0067/syslog.log",
         "job": "workload-0067",
-        "match": "same_file_other_line",
+        "match": "named_other_line",
         "root_file": "syslog/workload-0067/node-0067/syslog.log",
-        "root_line": 4,
+        "root_line": 8,
         "root_source": "syslog"
       },
       {
         "evidence_marker_line": 2,
         "evidence_path": "syslog/workload-0068/node-0068/syslog.log",
         "job": "workload-0068",
-        "match": "same_file_other_line",
+        "match": "named_other_line",
         "root_file": "syslog/workload-0068/node-0068/syslog.log",
         "root_line": 5,
         "root_source": "syslog"
-      },
-      {
-        "evidence_marker_line": 2,
-        "evidence_path": "applog/workload-0069/application.log",
-        "job": "workload-0069",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0069/application.log",
-        "root_line": 3,
-        "root_source": "applog"
-      },
-      {
-        "evidence_marker_line": 3,
-        "evidence_path": "applog/workload-0071/application.log",
-        "job": "workload-0071",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0071/application.log",
-        "root_line": 4,
-        "root_source": "applog"
-      },
-      {
-        "evidence_marker_line": 3,
-        "evidence_path": "applog/workload-0072/application.log",
-        "job": "workload-0072",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0072/application.log",
-        "root_line": 4,
-        "root_source": "applog"
-      },
-      {
-        "evidence_marker_line": 3,
-        "evidence_path": "applog/workload-0079/application.log",
-        "job": "workload-0079",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0079/application.log",
-        "root_line": 4,
-        "root_source": "applog"
-      },
-      {
-        "evidence_marker_line": 3,
-        "evidence_path": "applog/workload-0080/application.log",
-        "job": "workload-0080",
-        "match": "same_file_other_line",
-        "root_file": "applog/workload-0080/application.log",
-        "root_line": 4,
-        "root_source": "applog"
       },
       {
         "evidence_marker_line": 2,
@@ -337,6 +280,6 @@
     "unexplained": []
   },
   "claim": "This server's own claims over the same run, beyond upstream's oracle.",
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:34Z"
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:24:55Z"
 }

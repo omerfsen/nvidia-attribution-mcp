@@ -5,10 +5,10 @@
   "corpus_run_seconds": 123,
   "go": "go1.27.4",
   "goarch": "arm64",
-  "machine": "build machine (arm64)",
-  "recorded": "2026-11-28T21:30:34Z",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-28T22:24:55Z",
   "server_upstream_commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
-  "server_version": "52061f3",
+  "server_version": "dd92161",
   "service_image": {
     "id": "sha256:818e6ba41f58cf576fa6d0925618b3ccb118a5564fd2388f0457797f97223fd4",
     "name": "nvidia-attribution-mcp-lab/service:2.0.0",
