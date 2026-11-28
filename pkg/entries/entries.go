@@ -103,25 +103,46 @@ func nodeResources(node string) []wire.Resource {
 func syslogLines(text string, windowEnd time.Time, zone *time.Location, limit int,
 	emit func(line string, ts int64),
 ) (undated int, cut bool) {
-	dated := 0
-
-	eachLine(text, func(line string) {
-		if line == "" {
-			return
-		}
-
-		if _, ok := LineTime(line, windowEnd, zone); ok {
-			dated++
-		} else {
-			undated++
-		}
-	})
+	dated, undated := syslogCount(text, windowEnd, zone, nil)
 
 	skip := 0
 	if dated > limit {
 		skip, cut = dated-limit, true
 	}
 
+	syslogEmit(text, windowEnd, zone, skip, emit)
+
+	return undated, cut
+}
+
+// syslogCount counts the dated and undated non-empty lines of text, calling each (when not
+// nil) for every dated one.
+func syslogCount(text string, windowEnd time.Time, zone *time.Location, each func(line string, ts int64)) (
+	dated, undated int,
+) {
+	eachLine(text, func(line string) {
+		if line == "" {
+			return
+		}
+
+		when, ok := LineTime(line, windowEnd, zone)
+		if !ok {
+			undated++
+			return
+		}
+
+		dated++
+
+		if each != nil {
+			each(line, isotime.UnixNano(when))
+		}
+	})
+
+	return dated, undated
+}
+
+// syslogEmit calls emit for the dated non-empty lines of text after the first skip of them.
+func syslogEmit(text string, windowEnd time.Time, zone *time.Location, skip int, emit func(line string, ts int64)) {
 	eachLine(text, func(line string) {
 		if line == "" {
 			return
@@ -137,8 +158,6 @@ func syslogLines(text string, windowEnd time.Time, zone *time.Location, limit in
 			emit(line, isotime.UnixNano(when))
 		}
 	})
-
-	return undated, cut
 }
 
 // eachLine calls fn for each line of text split on "\n", "\r\n" and "\r", without building

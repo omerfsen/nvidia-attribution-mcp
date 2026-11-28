@@ -15,93 +15,106 @@
 package entries
 
 import (
-	"bytes"
-	"encoding/json"
+	"strconv"
 	"unicode/utf8"
 
-	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/wire"
 )
 
 // observationWriter writes an ObservationV2 straight into one buffer: the context, then each
-// entry encoded on its own and appended, already escaped, to the "body" string. It gives the
-// bytes wire.Encode(wire.Observation{...}) gives for the same entries, without the entry list,
-// the encoded list or its string copy, so a window of a million short lines costs about the
-// size of its output.
+// entry, escaped twice (once as the entry list's JSON, once as the "body" string), in one
+// pass over its text. It gives the bytes wire.Encode(wire.Observation{...}) gives for the
+// same entries, without the entry list, the encoded list or its string copy. The caller first
+// measures every entry (entryLen), so an observation over the cap is refused before any
+// output is allocated, and one under it is allocated once, at its exact size.
 type observationWriter struct {
-	err       error
-	enc       *json.Encoder
-	resources []wire.Resource
-	scratch   bytes.Buffer
-	out       []byte
-	entry     wire.Entry
-	ts        int64
-	// listBytes is the length of the encoded entry list (the body before escaping).
-	listBytes int
-	count     int
-	over      bool
+	out []byte
+	// head is {"context":<context>,"body":"[ .
+	head []byte
+	// The entry frames, already escaped for the outer string: a dated entry is
+	// datedOpen <ts> bodyOpen <body> datedClose, an undated one undatedOpen <body> undatedClose.
+	datedOpen    string
+	bodyOpen     string
+	datedClose   string
+	undatedOpen  string
+	undatedClose string
+	count        int
 }
 
-func newObservationWriter(context []byte, sizeHint int) *observationWriter {
-	w := &observationWriter{listBytes: 1}
-	w.enc = json.NewEncoder(&w.scratch)
-	w.enc.SetEscapeHTML(false)
+func newObservationWriter(context []byte, resources []wire.Resource) (*observationWriter, error) {
+	outer := func(inner string) string { return string(appendJSONStringBody(nil, []byte(inner))) }
 
-	w.out = make([]byte, 0, len(context)+sizeHint+32)
-	w.out = append(w.out, `{"context":`...)
-	w.out = append(w.out, context...)
-	w.out = append(w.out, `,"body":"[`...)
+	w := &observationWriter{
+		datedOpen:    outer(`{"ts":`),
+		bodyOpen:     outer(`,"body":"`),
+		datedClose:   outer(`"}`),
+		undatedOpen:  outer(`{"body":"`),
+		undatedClose: outer(`"}`),
+	}
 
-	return w
+	if resources != nil {
+		encoded, err := wire.Encode(resources)
+		if err != nil {
+			return nil, err
+		}
+
+		w.datedClose = outer(`","resources":` + string(encoded) + `}`)
+	}
+
+	w.head = append(append(append([]byte{}, `{"context":`...), context...), `,"body":"[`...)
+
+	return w, nil
 }
 
-// add appends one entry. Past maxEncodedBytes of encoded list nothing more is written; the
-// entries are still counted.
+// entryLen is the number of bytes add writes for this entry, not counting its comma.
+func (w *observationWriter) entryLen(body string, ts int64, dated bool) int {
+	if !dated {
+		return len(w.undatedOpen) + doubleEscapedLen(body) + len(w.undatedClose)
+	}
+
+	var digits [24]byte
+
+	return len(w.datedOpen) + len(strconv.AppendInt(digits[:0], ts, 10)) + len(w.bodyOpen) +
+		doubleEscapedLen(body) + len(w.datedClose)
+}
+
+// total is the size of the whole observation for count entries whose entryLen add up to sum.
+func (w *observationWriter) total(sum, count int) int {
+	return len(w.head) + sum + max(count-1, 0) + len(`]"}`)
+}
+
+// start allocates the output at its measured size.
+func (w *observationWriter) start(size int) {
+	w.out = make([]byte, 0, size)
+	w.out = append(w.out, w.head...)
+}
+
+// add appends one entry.
 func (w *observationWriter) add(body string, ts int64, dated bool) {
 	w.count++
 
-	if w.over || w.err != nil {
-		return
-	}
-
-	w.entry = wire.Entry{Body: body}
-	if dated {
-		w.ts = ts
-		w.entry.TS, w.entry.Resources = &w.ts, w.resources
-	}
-
-	w.scratch.Reset()
-
-	if err := w.enc.Encode(&w.entry); err != nil {
-		w.err = err
-		return
-	}
-
-	encoded := bytes.TrimSuffix(w.scratch.Bytes(), []byte("\n"))
-
 	if w.count > 1 {
 		w.out = append(w.out, ',')
-		w.listBytes++
 	}
 
-	w.listBytes += len(encoded)
-	if w.listBytes+1 > maxEncodedBytes {
-		w.over = true
+	if !dated {
+		w.out = append(w.out, w.undatedOpen...)
+		w.out = appendDoubleEscaped(w.out, body)
+		w.out = append(w.out, w.undatedClose...)
+
 		return
 	}
 
-	w.out = appendJSONStringBody(w.out, encoded)
+	w.out = append(w.out, w.datedOpen...)
+	w.out = strconv.AppendInt(w.out, ts, 10)
+	w.out = append(w.out, w.bodyOpen...)
+	w.out = appendDoubleEscaped(w.out, body)
+	w.out = append(w.out, w.datedClose...)
 }
 
-// finish closes the observation. kind is non-empty when it must not be sent.
+// finish closes the observation. kind is non-empty when it must not be sent; the size was
+// checked before start, so this only guards a measuring mistake.
 func (w *observationWriter) finish() ([]byte, string) {
-	switch {
-	case w.err != nil:
-		return nil, logroot.KindReadError
-	case w.over || w.listBytes+1 > maxEncodedBytes:
-		return nil, KindTooLargeEncoded
-	}
-
 	w.out = append(w.out, `]"}`...)
 
 	if len(w.out) > maxEncodedBytes {
@@ -109,6 +122,97 @@ func (w *observationWriter) finish() ([]byte, string) {
 	}
 
 	return w.out, ""
+}
+
+// doubleEscaped[c] is what one ASCII byte becomes once escaped as a JSON string and then
+// escaped again; "" when it stays as is. lineSeparators holds the same for U+2028 and U+2029.
+// Both are built from appendJSONStringBody, so they cannot drift from it.
+var (
+	doubleEscaped  [utf8.RuneSelf]string
+	lineSeparators [2]string
+)
+
+func init() {
+	twice := func(s string) string {
+		return string(appendJSONStringBody(nil, appendJSONStringBody(nil, []byte(s))))
+	}
+
+	for c := range utf8.RuneSelf {
+		if e := twice(string(rune(c))); len(e) != 1 {
+			doubleEscaped[c] = e
+		}
+	}
+
+	lineSeparators = [2]string{twice("\u2028"), twice("\u2029")}
+}
+
+// appendDoubleEscaped appends s as appendJSONStringBody(appendJSONStringBody(s)) would, in
+// one pass and with no copy in between.
+func appendDoubleEscaped(dst []byte, s string) []byte {
+	start := 0
+
+	for i := 0; i < len(s); {
+		if c := s[i]; c < utf8.RuneSelf {
+			if e := doubleEscaped[c]; e != "" {
+				dst = append(dst, s[start:i]...)
+				dst = append(dst, e...)
+				start = i + 1
+			}
+
+			i++
+
+			continue
+		}
+
+		r, size := utf8.DecodeRuneInString(s[i:])
+
+		switch {
+		case r == utf8.RuneError && size == 1:
+			dst = append(dst, s[start:i]...)
+			dst = append(dst, "\xef\xbf\xbd"...) // U+FFFD, raw both times
+		case r == '\u2028' || r == '\u2029':
+			dst = append(dst, s[start:i]...)
+			dst = append(dst, lineSeparators[r-'\u2028']...)
+		default:
+			i += size
+			continue
+		}
+
+		i += size
+		start = i
+	}
+
+	return append(dst, s[start:]...)
+}
+
+// doubleEscapedLen is len(appendDoubleEscaped(nil, s)), without writing anything.
+func doubleEscapedLen(s string) int {
+	n := len(s)
+
+	for i := 0; i < len(s); {
+		if c := s[i]; c < utf8.RuneSelf {
+			if e := doubleEscaped[c]; e != "" {
+				n += len(e) - 1
+			}
+
+			i++
+
+			continue
+		}
+
+		r, size := utf8.DecodeRuneInString(s[i:])
+
+		switch {
+		case r == utf8.RuneError && size == 1:
+			n += len("\xef\xbf\xbd") - 1
+		case r == '\u2028' || r == '\u2029':
+			n += len(lineSeparators[r-'\u2028']) - size
+		}
+
+		i += size
+	}
+
+	return n
 }
 
 const hexDigits = "0123456789abcdef"

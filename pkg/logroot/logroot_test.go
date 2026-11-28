@@ -508,12 +508,17 @@ func TestSwapAfterLstatIsRefused(t *testing.T) {
 	root.Hash(inv)
 	require.NoError(t, os.WriteFile(f.path("applog/job-1/b.log"), []byte("SAME\n"), 0o644))
 
+	found := false
+
 	for _, candidate := range inv.Applog {
 		if candidate.Display == "b.log" {
+			found = true
 			_, err := root.ReadWindow(&candidate)
 			assert.Equal(t, KindChanged, KindOf(err))
 		}
 	}
+
+	assert.True(t, found, "b.log is in the inventory")
 }
 
 // A file that grew after the hash keeps the bytes of its old window, so only the size
@@ -623,6 +628,141 @@ func TestDirectorySwappedBeforeOpenIsRefused(t *testing.T) {
 	_, ok := root.openDirFrom(inv, swapping, "job-1", "applog/job-1", counts)
 	assert.False(t, ok)
 	assert.Equal(t, 1, counts[KindNotRegular])
+}
+
+// A directory swapped for a FIFO between its Lstat and its open is refused at once: the open
+// must not block waiting for a writer.
+func TestDirectorySwappedForFIFOBeforeOpenDoesNotHang(t *testing.T) {
+	f := newFixture(t, "["+goodRow+"]")
+	f.write("applog/job-1/a.log", "mine\n")
+	root := f.open()
+
+	parent, err := root.root.OpenRoot("applog")
+	require.NoError(t, err)
+
+	defer func() { _ = parent.Close() }()
+
+	swapping := &swapOnLstat{Root: parent, swap: func() {
+		require.NoError(t, os.Rename(f.path("applog/job-1"), f.path("applog/job-1.orig")))
+		require.NoError(t, syscall.Mkfifo(f.path("applog/job-1"), 0o644))
+	}}
+
+	// A writer that never comes would leave a blocked open stuck for good; this one unblocks
+	// it after the deadline so the test process can still end.
+	t.Cleanup(func() {
+		if w, err := os.OpenFile(f.path("applog/job-1"), os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+			_ = w.Close()
+		}
+	})
+
+	inv := &Inventory{Skipped: map[string]int{}, Warnings: []Warning{}}
+	counts := map[string]int{}
+	done := make(chan bool, 1)
+
+	go func() {
+		_, ok := root.openDirFrom(inv, swapping, "job-1", "applog/job-1", counts)
+		done <- ok
+	}()
+
+	select {
+	case ok := <-done:
+		assert.False(t, ok)
+		assert.Equal(t, 1, counts[KindNotRegular])
+	case <-time.After(5 * time.Second):
+		t.Fatal("opening a directory swapped for a FIFO hung")
+	}
+}
+
+// With no seam: a loop flips a node directory between a directory and a FIFO while
+// inventories run. None may hang.
+func TestNodeDirectoryFlippingWithFIFODoesNotHang(t *testing.T) {
+	f := newFixture(t, "["+goodRow+"]")
+	f.write("syslog/job-1/node-a.dir/a.log", "a\n")
+	require.NoError(t, syscall.Mkfifo(f.path("syslog/job-1/node-a.fifo"), 0o644))
+	root := f.open()
+	index, _ := root.Index()
+	row, ok := index.Job("job-1")
+	require.True(t, ok)
+
+	node, asDir, asFIFO := f.path("syslog/job-1/node-a"), f.path("syslog/job-1/node-a.dir"), f.path("syslog/job-1/node-a.fifo")
+	stop := make(chan struct{})
+	flipped := make(chan struct{})
+
+	go func() {
+		defer close(flipped)
+
+		for i := 0; ; i++ {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+
+			// node-a is a directory on even turns and a FIFO on odd ones.
+			away := asDir
+			if i%2 == 1 {
+				away = asFIFO
+			}
+
+			_ = os.Rename(away, node)
+			_ = os.Rename(node, away)
+		}
+	}()
+
+	// Unblock any open stuck on the FIFO, so a failing run still ends.
+	t.Cleanup(func() {
+		for _, p := range []string{node, asFIFO} {
+			if w, err := os.OpenFile(p, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+				_ = w.Close()
+			}
+		}
+	})
+
+	done := make(chan int, 1)
+	go func() {
+		calls := 0
+		for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); calls++ {
+			root.Inventory(row, Sources{Syslog: true})
+		}
+		done <- calls
+	}()
+
+	select {
+	case calls := <-done:
+		close(stop)
+		<-flipped
+		assert.Positive(t, calls)
+	case <-time.After(10 * time.Second):
+		t.Fatal("an inventory hung on a node directory swapped for a FIFO")
+	}
+}
+
+// A log root path that names a FIFO is refused at once, not waited on.
+func TestOpenFIFORootDoesNotHang(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "root")
+	require.NoError(t, syscall.Mkfifo(path, 0o644))
+
+	t.Cleanup(func() {
+		if w, err := os.OpenFile(path, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
+			_ = w.Close()
+		}
+	})
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := Open(path, Options{MaxFileBytes: 1, MaxJobBytes: 1})
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		assert.ErrorContains(t, err, "cannot be read")
+	case <-time.After(5 * time.Second):
+		t.Fatal("Open hung on a FIFO root")
+	}
+
+	_, err := Open("", Options{MaxFileBytes: 1, MaxJobBytes: 1})
+	assert.ErrorContains(t, err, "empty")
 }
 
 func TestTooManyFiles(t *testing.T) {

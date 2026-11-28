@@ -57,8 +57,8 @@ func TestApplogKeepsEveryPiece(t *testing.T) {
 	assert.Equal(t, []wire.Entry{{Body: "a\r"}, {Body: "b"}, {Body: ""}, {Body: "c"}, {Body: ""}}, got)
 	assert.False(t, cut)
 
-	got, _ = Applog("x y", MaxEntries)
-	assert.Equal(t, []wire.Entry{{Body: "x y"}}, got)
+	got, _ = Applog("x\u2028y", MaxEntries)
+	assert.Equal(t, []wire.Entry{{Body: "x\u2028y"}}, got)
 }
 
 // The cap is applied while splitting, and keeps exactly the pieces strings.Split would
@@ -93,7 +93,9 @@ func lines(text string) []string {
 
 func TestSplitLines(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c", "", "d"}, lines("a\nb\r\nc\r\rd"))
-	assert.Equal(t, []string{"a b\x1cc\x85d\ve\ff"}, lines("a b\x1cc\x85d\ve\ff\n"))
+	// Python's splitlines would split all of these: U+2028, U+2029, \x1c, U+0085, \v, \f (and a
+	// stray 0x85 byte, which is not U+0085 in UTF-8).
+	assert.Equal(t, []string{"a\u2028b\u2029c\x1cd\u0085e\x85f\vg\fh"}, lines("a\u2028b\u2029c\x1cd\u0085e\x85f\vg\fh\n"))
 	assert.Equal(t, []string{"", ""}, lines("\n\r\n"))
 	assert.Empty(t, lines(""))
 }
@@ -249,6 +251,29 @@ func TestEncodedObservationCap(t *testing.T) {
 
 	_, _, kind := Observation(row(t), wire.SourceApplog, "", []byte(strings.Repeat("x", 100)))
 	assert.Equal(t, KindTooLargeEncoded, kind)
+
+	// Several entries and a cap above the envelope: at the observation's own size it goes
+	// whole; one byte under, it is refused, never sent with its last entry cut away.
+	long := strings.Repeat("\"", 200)
+	data := []byte("2026-01-05T11:00:01Z a\n2026-01-05T11:00:02Z b\n2026-01-05T11:00:03Z c\n" +
+		"2026-01-05T11:00:04Z d\n2026-01-05T11:00:05Z " + long + "\n")
+
+	for _, source := range []string{wire.SourceApplog, wire.SourceSyslog} {
+		maxEncodedBytes = MaxEncodedBytes
+		want, _ := reference(t, source, "node-a", data)
+
+		maxEncodedBytes = len(want)
+		got, prepared, kind := Observation(row(t), source, "node-a", data)
+		require.Empty(t, kind, source)
+		assert.Equal(t, string(want), string(got), source)
+		assert.Contains(t, string(got), strings.Repeat(`\\\"`, 200), "%s: the long entry is there", source)
+		assert.Equal(t, len(want), prepared.Bytes, source)
+
+		maxEncodedBytes = len(want) - 1
+		got, _, kind = Observation(row(t), source, "node-a", data)
+		assert.Equal(t, KindTooLargeEncoded, kind, source)
+		assert.Nil(t, got, source)
+	}
 }
 
 // A file that changes between the hash pass and sending is skipped, with a warning.

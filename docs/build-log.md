@@ -412,7 +412,7 @@ Service when one is set, logs one line on stderr and exits.
 
 ## Step 1, review fixes (2026-11-28)
 
-The advisor's gate on Core found two blocking problems and a list of smaller ones. Each was checked against the
+The review of Core found two blocking problems and a list of smaller ones. Each was checked against the
 code before it was fixed; all the blocking ones and most of the others were real.
 
 ### The swap test failed on ext4 and could not fail for a symlink (blocking, confirmed)
@@ -435,8 +435,8 @@ code before it was fixed; all the blocking ones and most of the others were real
 
 - Measured the old code with the new `TestHostileWindowsStayBounded` (every byte allocated by `Observation`
   on one 8 MiB window, the default `MAX_FILE_MIB`): applog of newlines 636.4 MiB, applog of `a\n` lines
-  402.9 MiB, syslog of newlines 796.6 MiB, syslog of `a\n` lines 394.5 MiB, syslog of `\r` 796.6 MiB. The
-  advisor's figures, to the decimal.
+  402.9 MiB, syslog of newlines 796.6 MiB, syslog of `a\n` lines 394.5 MiB, syslog of `\r` 796.6 MiB, the
+  same figures the review gave, to the decimal.
 - Fixed by applying the cap while splitting and by never building the lists:
   - applog walks back from the end with `LastIndexByte` to the start of the last 1,000,000 pieces;
   - syslog walks the text twice keeping only counts: once to count dated and undated lines, then to skip the
@@ -453,7 +453,7 @@ code before it was fixed; all the blocking ones and most of the others were real
 - Dead end: the first escaper wrote `\ufffd` for invalid UTF-8; Go 1.27's `encoding/json` writes a raw
   U+FFFD, and the comparison test caught it. The text is decoded first, so this cannot happen in a real
   observation; the escaper follows the library anyway.
-- Dead end: tool input turned `\uXXXX` escapes typed into new files into the characters themselves. Every new
+- Dead end: some `\uXXXX` escapes meant for new files were written as the characters themselves. Every new
   file was grepped for non-ASCII and control bytes and fixed.
 - Not changed: `DecodeReplace` still copies the window (and an all-invalid window becomes three times its size
   in U+FFFD). At the 64 MiB maximum `MAX_FILE_MIB` an encoded observation can still reach its 48 MiB cap; those
@@ -499,11 +499,10 @@ code before it was fixed; all the blocking ones and most of the others were real
 
 ### Left open
 
-- **Signing (needs the owner).** `b3a70fa` carries no signature (checked: no `gpgsig` header), while the three
-  commits before it and this fix commit do. Signing works from this session again (the agent lists no key,
-  but `git commit` signed). Re-signing `b3a70fa` rewrites the branch history, so it is left to the owner before
-  any push (`git rebase --exec 'git commit --amend --no-edit -S' main`). The subject of `b3a70fa` also has no
-  scope; rewording it belongs to the same pass.
+- **Signing.** `b3a70fa` carries no signature (checked: no `gpgsig` header), while the three commits before
+  it and this fix commit do. Signing works again on the build machine. Re-signing `b3a70fa` rewrites the
+  branch history, so it was first left for a later pass; the second review fixes below do it. The subject of
+  `b3a70fa` also has no scope; it is reworded in the same pass.
 - **`attribution_service_status` reports `owner_check: failed` when nothing listens.** The design's values are
   off, passed, failed and unsupported; none says "not checked". Needs a design decision; the tool is built in the
   server stage.
@@ -525,3 +524,100 @@ code before it was fixed; all the blocking ones and most of the others were real
   applog cap.
 - `make lab-up`, `make lab-core`, `make lab-down`: workload-0001, 0004, 0010 and 0100 through the real Service
   pass as before (same entries accepted, outcomes and roots); container removed.
+
+## Step 1, second review fixes (2026-11-28)
+
+A second review of Core found two blocking problems in the first fix commit and a list of smaller ones. Each
+was checked against the code first; all were real.
+
+### A directory open could hang on a FIFO (blocking, confirmed)
+
+- `openDirFrom` did an Lstat, then `parent.OpenRoot(name)`. In Go 1.27.4 `Root.OpenRoot` is
+  `openat(parent, name, O_NOFOLLOW|O_CLOEXEC)` (`GOROOT/src/os/root_unix.go`, `openRootInRoot`): no
+  `O_NONBLOCK`, no `O_DIRECTORY`. A directory renamed away and replaced by a FIFO between the two blocks in
+  `open(2)` until a writer comes; no context can interrupt it. `b3a70fa` did not have this: it opened
+  directories through `openChecked`, with `O_NONBLOCK`. A regression of `7ac752c`.
+- Fixed: `parent.OpenRoot(name + "/.")`. `splitPathInRoot` keeps a final `.`, so `name` becomes a middle
+  component, which `os.Root` opens with `rootOpenDir` (`O_DIRECTORY`): a FIFO answers ENOTDIR at once
+  (`not_regular`); any other open error stays `read_error`. A symlink swapped in there is still followed by
+  `os.Root`, so the device and inode comparison stays.
+- `Open` had the same blocking open (`os.OpenRoot(path)` is a plain `open(2)` with no `O_DIRECTORY`), so a log
+  root path naming a FIFO hung start. Now `os.OpenRoot(path + "/.")` (trailing slashes trimmed first), and an
+  empty path is refused before it could become `/.`.
+- Tests: `TestDirectorySwappedForFIFOBeforeOpenDoesNotHang` (the Lstat seam renames the job directory away and
+  makes a FIFO at its name), `TestNodeDirectoryFlippingWithFIFODoesNotHang` (no seam: a loop renames a node
+  directory and a FIFO in and out of `syslog/job-1/node-a` while inventories run for one second) and
+  `TestOpenFIFORootDoesNotHang`. Each has a watchdog and opens the FIFO's write end at cleanup, so a failing run
+  still ends. With the old `OpenRoot(name)` put back, the first two hang to their watchdogs (5 s and 10 s), and
+  with the old `os.OpenRoot(path)` the third does.
+
+### The memory bound held for five shapes only (blocking, confirmed)
+
+- The old writer sized its output from `len(text)` and grew it by reallocation up to the 48 MiB cap, encoded
+  each entry into the `json.Encoder`'s own buffer, then escaped that copy into the output, and checked the cap
+  only after encoding. `TestHostileWindowsStayBounded` had no dated line and no long line, so it saw none of it.
+- Measured the old code with the new cases (scratch copy of `7ac752c`, every byte `Observation` allocates on
+  one 8 MiB window): syslog of `Jan 5 11:00:00` lines 274.6 MiB (and refused: `too_large_encoded`), syslog of
+  short RFC 3339 lines 214.8 MiB, syslog of 101-byte kernel lines 74.0 MiB, dated lines of control bytes
+  274.6 MiB, one applog line of 0x01 330.8 MiB, one line of quotes 248.8 MiB, one line of 0xff 162.3 MiB,
+  7-byte lines of 0x01 255.1 MiB, dated lines with invalid bytes 238.3 MiB. These match the review's figures
+  (to 0.2 MiB, except the 7-byte lines: 255.1 here, 265.9 there).
+- Fixed:
+  - every entry is measured before anything is written (`entryLen`, using `doubleEscapedLen`); an observation
+    over the cap is refused with no output allocated, and one under it gets one buffer of its exact size;
+  - each entry is written straight into that buffer, escaped twice in one pass (`appendDoubleEscaped`), with
+    the entry frames (`{"ts":`, `,"body":"`, the resources) escaped once per observation; no
+    `json.Encoder`, no per-entry copy. The per-byte table is built from `appendJSONStringBody` at init, so the
+    two cannot drift; `TestDoubleEscapeMatchesEscapingTwice` checks both functions against escaping twice on
+    20,000 random strings;
+  - syslog dates and measures in its counting pass (`syslogCount`); only when the entry cap cuts lines does a
+    second measuring pass run (`syslogEmit` with the skip); then one writing pass;
+  - `DecodeReplace` sizes its result once for invalid input (each invalid subpart is the three bytes of U+FFFD)
+    instead of growing a builder.
+- After, same cases: 8.0, 54.9, 24.7, 8.0, 8.0, 40.0, 48.0, 8.0 and 52.4 MiB, that is the decoded text plus
+  the output. The test now asserts exactly that: allocated at most decoded text + output + 1 MiB, the output's
+  capacity equal to its length, and the expected kind per case (four of the 14 are `too_large_encoded`).
+  Output bytes are the same as the old code's in every accepted case.
+- Peak RSS, one `Observation` per process (`VmHWM`, the generated input included): `Jan 5 11:00:00` lines
+  24 MiB (was 206 by the review's probe), short RFC 3339 72 MiB (146), one line of 0x01 24 MiB at 8 MiB, 41 MiB
+  at 16 and 73 MiB at 32 (192, 377, 745), quotes 57 MiB (192), 7-byte 0x01 lines 24 MiB (213).
+- Mutations, each caught: removing the applog size check or the syslog one fails the bounded test (two cases
+  each); an off-by-one in `doubleEscapedLen` fails the escape test.
+- The comments that claimed memory "near the window" and "about the size of its output" are rewritten to
+  say what holds: the decoded text plus one output buffer of at most 48 MiB.
+
+### Smaller ones
+
+- **`TestEncodedObservationCap` could not see a cut observation (confirmed).** Its only cap (64 bytes) was
+  under the empty envelope. Added, for both sources: five dated entries, the last of 200 quotes, with the cap
+  at the observation's own size (sent whole, byte-identical to the reference, the long entry present) and one
+  byte under it (refused, nil body).
+- **`TestSwapAfterLstatIsRefused` asserted nothing if `b.log` went missing (confirmed).** It now asserts the
+  file was found.
+- **Raw U+2028 in `entries_test.go` string literals (confirmed, three places).** Written as `\u2028`. The
+  splitting test now has U+2028, U+2029, `\x1c`, the character U+0085 (`\u0085`), a stray 0x85 byte, `\v` and
+  `\f`; before, it had only the byte. No raw U+2028, U+2029, U+0085 or control byte is left in a Go or
+  Markdown file.
+- **Build log wording.** Four lines that read like process notes are reworded as plain review notes.
+- **Signing.** `b3a70fa` is re-signed and its subject gets the `core` scope
+  (`feat(core): add the Service client, log root reader and observation connector`), by rebasing the branch
+  onto `507ed3c` with an amend at each commit. Nothing was pushed and `main` is untouched. The tree is the same
+  before and after. The hashes in this log are the ones before the rebase: `b3a70fa` is now `2ae65d3` and
+  `7ac752c` is now `4ad3a2b`.
+- **`MAX_FILE_MIB` above about 16 MiB (owner decision).** The setting may go to 64, but an observation over
+  48 MiB encoded is skipped whole, not tailed: ordinary syslog reaches that at roughly 20-24 MiB, applog at
+  roughly 40-48 MiB. Not changed (the range and the cap are design B5 and the settings table); the `--help`
+  text now says so. The owner can lower the maximum, scale the cap, or keep it documented.
+- Still open, as before: `owner_check` is `failed` when nothing listens (design decision); cuts and undated
+  lines are not yet `{resource, kind}` warnings (server stage); `make goldens` uses the network unless
+  `ATTRIBUTION_CLONE` is set; `docs/design.md` is untracked.
+- Not part of this stage: `GOOS=windows go build ./pkg/...` fails on `syscall.Access`, `syscall.Stat_t` and
+  `syscall.O_NOFOLLOW` in `pkg/logroot/root.go`, as it did before these fixes.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`)
+
+- `make lint`: gofmt clean, `go vet` clean (also `-tags lab` and `GOARCH=amd64`), golangci-lint `0 issues`.
+- `make test`: all packages pass. `pkg/logroot` and `pkg/entries` `-count=3` with `TMPDIR` on ext4, and
+  `pkg/logroot` `-count=5` on tmpfs: pass.
+- `make lab-up`, `make lab-core`, `make lab-down`: workload-0001, 0004, 0010 and 0100 pass through the real
+  Service; container and network removed.

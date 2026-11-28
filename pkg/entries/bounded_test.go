@@ -164,35 +164,81 @@ func allocated(f func()) uint64 {
 	return after.TotalAlloc - before.TotalAlloc
 }
 
-// A tenant-written window of 8 MiB (the default MAX_FILE_MIB) made of empty or one-byte lines
-// must not cost a list of millions of lines. Every byte allocated while building it is counted
-// (not just the peak), and must stay within a small multiple of the window.
+// The one-pass double escape gives what escaping twice gives, and doubleEscapedLen its length.
+func TestDoubleEscapeMatchesEscapingTwice(t *testing.T) {
+	pieces := []string{
+		"a", " ", "\"", "\\", "/", "<", "&", "\x00", "\x01", "\x07", "\b", "\t", "\n", "\v", "\f", "\r",
+		"\x1b", "\x1f", "\x7f", "\u00e9", "\u2027", "\u2028", "\u2029", "\ufffd", "\U0001F600",
+		"\x80", "\xc3", "\xe2\x80", "\xff", "\\u2028",
+	}
+
+	random := rand.New(rand.NewPCG(5, 6))
+
+	for range 20000 {
+		var b strings.Builder
+		for range random.IntN(12) {
+			b.WriteString(pieces[random.IntN(len(pieces))])
+		}
+
+		in := b.String()
+		want := appendJSONStringBody(nil, appendJSONStringBody(nil, []byte(in)))
+
+		require.Equal(t, string(want), string(appendDoubleEscaped(nil, in)), "%q", in)
+		require.Equal(t, len(want), doubleEscapedLen(in), "%q", in)
+	}
+}
+
+// A tenant-written window of 8 MiB (the default MAX_FILE_MIB) of any shape costs the decoded
+// text plus one output buffer, allocated once at its exact size (at most 48 MiB), and nothing
+// when the observation is refused. Every byte allocated while building it is counted, not
+// just the peak.
 func TestHostileWindowsStayBounded(t *testing.T) {
-	const window = 8 << 20
+	const (
+		window = 8 << 20
+		slack  = 1 << 20 // the context, the frames, the closures
+	)
 
 	for _, tc := range []struct {
-		name, source, unit string
+		name, source, unit, kind string
+		oneLine                  bool
 	}{
-		{"applog of newlines", wire.SourceApplog, "\n"},
-		{"applog of one-byte lines", wire.SourceApplog, "a\n"},
-		{"syslog of newlines", wire.SourceSyslog, "\n"},
-		{"syslog of one-byte lines", wire.SourceSyslog, "a\n"},
-		{"syslog of carriage returns", wire.SourceSyslog, "\r"},
+		{name: "applog of newlines", source: wire.SourceApplog, unit: "\n"},
+		{name: "applog of one-byte lines", source: wire.SourceApplog, unit: "a\n"},
+		{name: "syslog of newlines", source: wire.SourceSyslog, unit: "\n"},
+		{name: "syslog of one-byte lines", source: wire.SourceSyslog, unit: "a\n"},
+		{name: "syslog of carriage returns", source: wire.SourceSyslog, unit: "\r"},
+		{name: "syslog of short RFC 3164 lines", source: wire.SourceSyslog, unit: "Jan 5 11:00:00\n", kind: KindTooLargeEncoded},
+		{name: "syslog of short RFC 3339 lines", source: wire.SourceSyslog, unit: "2026-01-05T11:00:00Z\n"},
+		{name: "syslog of kernel lines", source: wire.SourceSyslog,
+			unit: "Jan  5 11:00:00 node-a kernel: [12345.678901] NVRM: Xid (PCI:0000:3b:00): 79, GPU has fallen off\n"},
+		{name: "syslog of dated control bytes", source: wire.SourceSyslog,
+			unit: "2026-01-05T11:00:00Z \x01\x01\x01\x01\x01\x01\x01\x01\n", kind: KindTooLargeEncoded},
+		{name: "applog line of control bytes", source: wire.SourceApplog, unit: "\x01", oneLine: true, kind: KindTooLargeEncoded},
+		{name: "applog line of quotes", source: wire.SourceApplog, unit: "\"", oneLine: true},
+		{name: "applog line of invalid bytes", source: wire.SourceApplog, unit: "\xff", oneLine: true},
+		{name: "applog of 7-byte control lines", source: wire.SourceApplog, unit: "\x01\x01\x01\x01\x01\x01\n", kind: KindTooLargeEncoded},
+		{name: "syslog of dated invalid bytes", source: wire.SourceSyslog, unit: "2026-01-05T11:00:00Z \xff\xff\xff\xff\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := bytes.Repeat([]byte(tc.unit), window/len(tc.unit))
+			decoded := len(DecodeReplace(data))
 
 			var (
+				body     []byte
 				prepared Prepared
 				kind     string
 			)
 
-			total := allocated(func() { _, prepared, kind = Observation(row(t), tc.source, "node-a", data) })
+			total := allocated(func() { body, prepared, kind = Observation(row(t), tc.source, "node-a", data) })
 
-			require.Empty(t, kind)
-			t.Logf("%s: %d entries, %d bytes out, %.1f MiB allocated (%.2f x the window)",
-				tc.name, prepared.Entries, prepared.Bytes, float64(total)/(1<<20), float64(total)/window)
-			assert.LessOrEqual(t, total, uint64(4*window), "allocated %d bytes for a %d-byte window", total, window)
+			require.Equal(t, tc.kind, kind)
+			t.Logf("%s: %d entries, %d bytes out, %.1f MiB decoded, %.1f MiB allocated (%.2f x the window)",
+				tc.name, prepared.Entries, len(body), float64(decoded)/(1<<20), float64(total)/(1<<20), float64(total)/window)
+
+			bound := decoded + len(body) + slack
+			assert.LessOrEqual(t, total, uint64(bound), "allocated %d bytes for a %d-byte window", total, window)
+			assert.Equal(t, len(body), cap(body), "the output is allocated once, at its size")
+			assert.LessOrEqual(t, len(body), MaxEncodedBytes)
 		})
 	}
 }

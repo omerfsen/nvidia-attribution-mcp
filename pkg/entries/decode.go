@@ -32,9 +32,22 @@ func DecodeReplace(data []byte) string {
 		return string(data)
 	}
 
+	// Size the result once: each invalid subpart becomes the three bytes of U+FFFD.
+	size := 0
+
+	for i := 0; i < len(data); {
+		r, n := utf8.DecodeRune(data[i:])
+		if r != utf8.RuneError || n > 1 {
+			size, i = size+n, i+n
+			continue
+		}
+
+		size, i = size+utf8.RuneLen(utf8.RuneError), i+maximalSubpart(data[i:])
+	}
+
 	var out strings.Builder
 
-	out.Grow(len(data) + 16)
+	out.Grow(size)
 
 	for i := 0; i < len(data); {
 		r, size := utf8.DecodeRune(data[i:])

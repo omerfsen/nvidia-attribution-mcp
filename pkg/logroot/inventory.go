@@ -23,6 +23,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/wire"
@@ -322,9 +323,19 @@ func (r *Root) openDirFrom(inv *Inventory, parent dirLookup, name, resource stri
 		inv.warn(resource, KindWritableDir)
 	}
 
-	dir, err := parent.OpenRoot(name)
+	// name + "/." makes name a middle component, which os.Root opens with O_DIRECTORY, so a
+	// directory swapped for a FIFO after the Lstat fails at once with "not a directory"
+	// instead of blocking in open(2) until a writer comes. os.Root still follows a symlink
+	// swapped in there, so the device and inode comparison below stays.
+	dir, err := parent.OpenRoot(name + "/.")
 	if err != nil {
-		inv.skip(counts, resource, KindReadError, 1)
+		kind := KindReadError
+		if errors.Is(err, syscall.ENOTDIR) {
+			kind = KindNotRegular
+		}
+
+		inv.skip(counts, resource, kind, 1)
+
 		return nil, false
 	}
 

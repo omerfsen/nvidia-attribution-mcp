@@ -16,7 +16,6 @@ package entries
 
 import (
 	"context"
-	"strings"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
@@ -144,9 +143,11 @@ func (c *Connector) build(file *logroot.File) ([]byte, Prepared, string) {
 }
 
 // Observation encodes one file window as an ObservationV2. kind is non-empty when it must
-// not be sent. The cap of maxEntries is applied while the window is split, and entries are
-// encoded one at a time into the output, so memory stays near the window and output sizes
-// whatever the lines are.
+// not be sent. The cap of maxEntries is applied while the window is split. Every entry is
+// measured before anything is written, so a window that would encode over maxEncodedBytes is
+// refused without building any output, and one under it is written once into a buffer of its
+// exact size: the memory it costs is the decoded text plus that one buffer (at most
+// maxEncodedBytes), whatever the lines are.
 func Observation(row *logroot.Row, source, node string, data []byte) ([]byte, Prepared, string) {
 	text := DecodeReplace(data)
 
@@ -157,32 +158,66 @@ func Observation(row *logroot.Row, source, node string, data []byte) ([]byte, Pr
 		return nil, prepared, logroot.KindReadError
 	}
 
+	var resources []wire.Resource
+	if source != wire.SourceApplog {
+		resources = nodeResources(node)
+	}
+
+	w, err := newObservationWriter(encodedContext, resources)
+	if err != nil {
+		return nil, prepared, logroot.KindReadError
+	}
+
 	if source == wire.SourceApplog {
 		var tail string
 
 		tail, prepared.EntriesCut = applogTail(text, maxEntries)
 
-		// Each piece encodes to at least {\"body\":\"\"}, plus a comma, plus its own bytes.
-		pieces := strings.Count(tail, "\n") + 1
-		w := newObservationWriter(encodedContext, min(len(tail)+pieces*len(`{\"body\":\"\"},`), maxEncodedBytes))
+		sum, count := 0, 0
+		eachPiece(tail, func(line string) { sum, count = sum+w.entryLen(line, 0, false), count+1 })
+
+		prepared.Entries = count
+
+		size := w.total(sum, count)
+		if size > maxEncodedBytes {
+			return nil, prepared, KindTooLargeEncoded
+		}
+
+		w.start(size)
 
 		eachPiece(tail, func(line string) { w.add(line, 0, false) })
 
 		return finishObservation(w, prepared)
 	}
 
-	w := newObservationWriter(encodedContext, min(len(text), maxEncodedBytes))
-	w.resources = nodeResources(node)
+	// One pass dates and measures every line; a second measures again only when the entry cap
+	// cut the first ones.
+	sum := 0
+	dated, undated := syslogCount(text, row.End, row.LineZone, func(line string, ts int64) {
+		sum += w.entryLen(line, ts, true)
+	})
 
-	prepared.Undated, prepared.EntriesCut = syslogLines(text, row.End, row.LineZone, maxEntries,
-		func(line string, ts int64) { w.add(line, ts, true) })
+	skip := 0
+	if dated > maxEntries {
+		skip, sum = dated-maxEntries, 0
+
+		syslogEmit(text, row.End, row.LineZone, skip, func(line string, ts int64) { sum += w.entryLen(line, ts, true) })
+	}
+
+	prepared.Undated, prepared.EntriesCut, prepared.Entries = undated, skip > 0, dated-skip
+
+	size := w.total(sum, prepared.Entries)
+	if size > maxEncodedBytes {
+		return nil, prepared, KindTooLargeEncoded
+	}
+
+	w.start(size)
+	syslogEmit(text, row.End, row.LineZone, skip, func(line string, ts int64) { w.add(line, ts, true) })
 
 	return finishObservation(w, prepared)
 }
 
 func finishObservation(w *observationWriter, prepared Prepared) ([]byte, Prepared, string) {
-	prepared.Entries = w.count
-
 	body, kind := w.finish()
 	if kind != "" {
 		return nil, prepared, kind

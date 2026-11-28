@@ -28,6 +28,7 @@ import (
 	"io/fs"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -87,9 +88,15 @@ func Open(path string, opts Options) (*Root, error) {
 		return nil, errors.New("the file and job byte limits must be positive")
 	}
 
+	if path == "" {
+		return nil, errors.New("the log root path is empty")
+	}
+
 	// Open first, then check what was opened (fstat), so the checks and every later read
 	// are about the same directory even if the path is swapped in between.
-	opened, err := os.OpenRoot(path)
+	// path + "/." opens it as a directory only: a FIFO named by mistake answers "not a
+	// directory" at once instead of blocking in open(2).
+	opened, err := os.OpenRoot(strings.TrimRight(path, "/") + "/.")
 	if err != nil {
 		return nil, fmt.Errorf("the log root cannot be read: %w", err)
 	}
