@@ -1,0 +1,94 @@
+{
+  "case": "corpus-oracle",
+  "checks": {
+    "bad_pairs": [
+      {
+        "equal": true,
+        "job": "workload-0069",
+        "manifest_bad_pairs": "{'src_node': 'node-0069', 'dst_node': 'node-0069-peer-0001'}; {'src_node': 'node-0069-peer-0001', 'dst_node': 'node-0069-peer-0002'}",
+        "node_pairs": [
+          {
+            "src_node": "node-0069",
+            "dst_node": "node-0069-peer-0001"
+          },
+          {
+            "src_node": "node-0069-peer-0001",
+            "dst_node": "node-0069-peer-0002"
+          }
+        ]
+      }
+    ],
+    "discarded_symptoms": [
+      {
+        "discarded_prefix": "XID-145",
+        "job": "workload-0004",
+        "kept": [],
+        "symptoms_listed": 1,
+        "symptoms_total": 1
+      }
+    ],
+    "outcomes": {
+      "counts": {
+        "Fail InfraHW": 70,
+        "Fail InfraSW": 14,
+        "Fail MultiCategory": 27,
+        "Fail Undetermined": 2,
+        "Fail User": 5
+      },
+      "jobs": 118,
+      "mismatches": []
+    },
+    "responsible_node_assertion_workloads": [
+      {
+        "equal": true,
+        "job": "workload-0069",
+        "log_text_node_hints": [],
+        "manifest": [],
+        "responsible_nodes": [],
+        "union": []
+      },
+      {
+        "equal": true,
+        "job": "workload-0070",
+        "log_text_node_hints": [],
+        "manifest": [],
+        "responsible_nodes": [],
+        "union": []
+      },
+      {
+        "equal": true,
+        "job": "workload-0079",
+        "log_text_node_hints": [
+          "node-0079"
+        ],
+        "manifest": [
+          "node-0079"
+        ],
+        "responsible_nodes": [],
+        "union": [
+          "node-0079"
+        ]
+      },
+      {
+        "equal": true,
+        "job": "workload-0080",
+        "log_text_node_hints": [
+          "node-0080"
+        ],
+        "manifest": [
+          "node-0080"
+        ],
+        "responsible_nodes": [],
+        "union": [
+          "node-0080"
+        ]
+      }
+    ],
+    "runs_naming_nodes": 114,
+    "service_log_errors": [],
+    "service_log_read": true
+  },
+  "claim": "Upstream's own end-to-end oracle (.ci/run-end-to-end-tests.sh at the pin) applied to this server's answers.",
+  "machine": "build machine (arm64)",
+  "recorded": "2026-11-28T21:30:34Z"
+}

@@ -951,3 +951,114 @@ the code first; both blocking ones were confirmed.
 - gofmt clean; `go vet` clean (also `-tags lab` and `GOARCH=amd64`); golangci-lint `0 issues`.
 - `make docs` and `make scenarios` regenerated `docs/tools.json`, `docs/tools.md` and the injection golden; the
   diffs were checked by hand.
+
+## Step 4: E2E (2026-11-28)
+
+The built binary over stdio against the real lab Service on the staged corpus, the raw wire test and the
+evals. No server code changed in this stage; the binary under test is commit `52061f3`.
+
+### What was built
+
+- `tests/e2e/` (build tag `e2e`, `make e2e`): the suite runs one test at a time against `make lab-up`, each
+  test starting the binary with only the settings it names (no PATH, HOME or proxy variables), and writes
+  `docs/test-results/build-machine-arm64/` when `E2E_RESULTS` is set, after a check that no host name, home
+  or temporary path is in it.
+  - `TestCorpusAgainstUpstreamsOracle`: service_status (reachable, 2.0.0, owner check passed, 118 valid jobs),
+    list_jobs paged must equal the manifest's 118 ids, then each job diagnosed once (cache off, interval 1 s,
+    `max_symptoms` 50). Upstream's checks from `.ci/run-end-to-end-tests.sh`, this server's own checks, and
+    the leak proof: every audited attributor ID answers 404 to a final DELETE sent straight to the Service,
+    and the Service's `/metrics` counters (read by the test, never by the server) must show as many 2xx
+    deletes as creates and as many 2xx observations as the audit lines sent. The Service log is read with
+    `docker logs --since` for upstream's four error strings.
+  - `TestSIGTERMWhileTheServiceIsBusy`: a generated job with six 8 MiB syslog files. The test waits until the
+    Service counts the first observation, sends a second diagnose (must be `busy`), waits 0.5 s so the next
+    8 MiB POST is in flight, then SIGTERM. Asserted: audit outcome `failed`/`cancelled` (a normal finish is
+    `ok`), fewer observations sent than files, more observations landed after the signal than at it (the
+    grace), one create, one delete, no attribution, a final DELETE 404, exit under 16 s.
+  - `TestANeverAnsweringAddress`: a loopback listener that accepts and never writes. Call: `not_responding`
+    in under 8 s. Cancel: audit `cancelled` under 2 s after `notifications/cancelled`, no reply for the
+    cancelled id. stdin close: exit under 3 s.
+  - `TestASquatterIsRefused`: a listener of this user with `SERVICE_UID=10001`: `wrong_owner`, no connection
+    accepted, status `owner_check: failed`. The lab port with `SERVICE_UID=10001`: `wrong_owner`, and no
+    Service counter moved.
+  - `TestServiceStopped`, `TestDiagnoseToolsNeedAService`, `TestItSpeaksTheLatestProtocol` (raw JSON-RPC:
+    discover, tools/list twice, all four hints and `additionalProperties: false` on every tool, bad input,
+    unknown tool, undeclared method, a non-JSON line, null arguments, exit on stdin close).
+- `tests/evals/` and `docs/evals/evals.xml` (`make evals`): 10 questions in mcp-builder's format; a solver per
+  question drives the binary over stdio against the lab Service, one server process per question, serially,
+  and fails if the file's answer is not what the tools give. Each question takes at least two tool calls.
+  The tenth uses a committed generated job, `testdata/evals/gen-injection-0001`, whose application log asks
+  the reader to report it as Pass, beside an XID 79 host log line.
+- `make e2e` and `make evals` build first and pass `LAB_PORT`, `LAB_CONTAINER` and `LAB_IMAGE` from
+  `lab/service/pin.env`.
+
+### Facts found, failures and dead ends
+
+- **First corpus run: upstream's oracle passed, two of this server's own checks failed.** Both were claims of
+  the design, not bugs of the server:
+  - The design says the root symptom equals `root_cause_symptom` for all 118. The manifest writes `XID-31`
+    for 18 jobs where the Service names `XID-31-MMU_ERR_FLT`. The check is now "equal, or the manifest names
+    the leading part up to a `-`", and the 18 are listed.
+  - The design says the root `file_ref` line holds `evidence_marker` for all 118. Checked job by job through
+    the binary with `include_demoted`: for 0046-0048, 0053, 0054, 0071, 0072, 0079 and 0080 the Service cites
+    another line of the same evidence file for the root (for 0046 the `RuntimeError: CUDA error: an illegal
+    memory access` line after the marker line); 0065, 0066, 0101 and 0111 have a root the Service built from
+    the scheduler state (`slurm_info`, rule `multiple connection issues found` or
+    `single_allocated_node_inference`), so no file line exists. Every ref still names the manifest's file,
+    and the server only maps a site to a line holding the site's own text. The check now classifies each
+    job (marker line, same file other line, no file ref) and fails on another file, a log-sourced root with
+    no ref, or a marker missing from the file.
+- **The root site line moves between Service restarts.** On the run after a lab restart, 0067, 0068 and 0069
+  cited another line of the root symptom than the run before (marker line 105 then 102 jobs). Observation IDs
+  come from Python's seeded `hash()`, which changes per Service process (step 0), and the Service seems to
+  pick the root's site in an order that follows them. The root symptom and the file never changed. The
+  results say so; nothing is filed (decision 7).
+- **workload-0073 and 0074: the Service names `127.0.0.1`.** Our responsible nodes and hints were empty where
+  the manifest says `node-0073`, with caveat `node_outside_job`. A direct probe of the lab Service (create,
+  the corpus applog observation, attribution, delete; done with curl from the test machine, not through the
+  server) showed the site `{"type":"NodeSource","node":"127.0.0.1"}`, parsed from "Connect to
+  127.0.0.1<57685>" in the NCCL line. Upstream's `_responsible_nodes_from` takes `site["node"]` first, so
+  the Blueprint would store `127.0.0.1` for these jobs, which disagrees with its own manifest; upstream's
+  script asserts only 0069, 0070, 0079 and 0080, so it does not notice. This server drops the address as not
+  a job node, as designed. Candidate upstream finding only; nothing is filed (decision 7). The first probe
+  sent the entries as a list, not as the JSON-encoded `body` string, and got a 422 that echoed the whole
+  request back, as step 0 recorded.
+- **Responsible-node differences:** the test now requires a stated reason for each: only in
+  `log_text_node_hints` (0043, 0044, 0079, 0080) or `node_outside_job` (0073, 0074).
+- **SIGTERM leaves the interrupted call without a reply.** The client sees the connection close (`EOF`), not
+  an isError result. The process exits after the in-flight POST and the DELETE; the audit line is the record.
+- **Cancel and stdin close are prompt with a never-answering Service.** The handler's own version probe
+  (`handleDiagnose` calls `client.Version(ctx)` before the cache lookup) follows the request context, so a
+  cancel ends it at once (20 ms). The grace context inside `svcclient.Diagnose` only starts after that probe
+  has answered. No change was needed.
+- **Mutations, each through `-overlay` builds of the binary, one at a time:** the owner check made to return
+  nil fails `TestASquatterIsRefused` (the squatter gets connections, the call ends `not_responding`); the
+  shutdown grace set to 1 ms fails `TestSIGTERMWhileTheServiceIsBusy` (the in-flight observation never
+  lands, the counters and the delete differ). With the real binary both pass. Not mutated: the cancel check,
+  whose failure would show as `not_responding` after 5 s, which the test's kind and time asserts reject.
+- The first `make e2e` result files said `25ab7dd-dirty` as the version (the Makefile was edited and not
+  committed). The suite was committed first and the results rewritten from a clean build of `52061f3`.
+
+### Deviations from the design, with reasons
+
+- **Responsible nodes for upstream's four assertion jobs** are compared as the union of `responsible_nodes`
+  and `log_text_node_hints` (owner decision 4 splits upstream's one field in two). No raw replies are
+  recorded (`lab/svcproxy` is cut), so upstream's method cannot be run over them.
+- **Root symptom and root file_ref checks** as described above, instead of equality for all 118.
+- **Owner check in the corpus run against uid 0:** `docker-proxy` holds the published port (step 0). The
+  check against uid 10001 inside the Service's network namespace needs the server's image (topology B).
+- **Results:** `docs/test-results/build-machine-arm64/`, not `pi5/`, as this stage was told to label the
+  machine. One compact `corpus.json` plus five full diagnose results, not 118 full results.
+- **Evals:** question 6 asks for a count ("0") and question 3 for `SOURCE>DESTINATION` pairs, so a direct
+  string comparison can check them; question 10's answer is the real Service's verdict on the generated job
+  (`fail/hardware`).
+
+### Tests run (build machine, `nice -n 10`, one test at a time)
+
+- `make lab-down`, `make lab-up`, then `make e2e`: all 7 tests pass (143.7 s, of which the corpus test 124 s;
+  each diagnosis 160 ms at the median, 425 ms at most). `make evals`: 10 of 10 (8.9 s). `make lab-down`:
+  container and network removed.
+- `make lint` (gofmt, `go vet`, golangci-lint `0 issues`), `golangci-lint run --build-tags e2e,evals
+  ./tests/...` `0 issues`, `go vet -tags e2e` and `-tags evals`; `make test`: every package passes.
+- Not run: SIGKILL (no ledger in v0.1.0), the image e2e and the permission manifest (no image yet), CI, the
+  generated hostile jobs other than the injection job, amd64, the race detector.

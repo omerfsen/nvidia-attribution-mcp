@@ -1,0 +1,112 @@
+{
+  "call": {
+    "arguments": {
+      "job": "workload-0001"
+    },
+    "duration_ms": 5021,
+    "is_error": true,
+    "message": "not_responding: the Service did not answer in time; check it with attribution_service_status, and raise ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS if it is only slow",
+    "tool": "attribution_diagnose_job"
+  },
+  "cancel": {
+    "audit": {
+      "msg": "diagnose",
+      "tool": "attribution_diagnose_job",
+      "job": "workload-0001",
+      "outcome": "failed",
+      "kind": "cancelled",
+      "attributor_id": "",
+      "session": "not_created",
+      "bytes_sent": 0,
+      "observations_sent": 0,
+      "observations_failed": 0,
+      "observations_duplicate": 0,
+      "duration_ms": 876,
+      "cache_hit": false
+    },
+    "cancel_to_audit_ms": 20,
+    "reply_to_cancelled_request": false
+  },
+  "case": "never-answering",
+  "claim": "A loopback address that accepts and never answers: each of call, cancel and stdin close ends within its own bound.",
+  "connections_accepted_by_the_silent_listener": 4,
+  "machine": "build machine (arm64)",
+  "recorded": "2026-11-28T21:30:52Z",
+  "status": {
+    "arguments": {},
+    "duration_ms": 5009,
+    "is_error": false,
+    "result": {
+      "cache": {
+        "budget_bytes": 67108864,
+        "bytes": 0,
+        "entries": 0,
+        "ttl_seconds": 1800
+      },
+      "diagnose": {
+        "available": true,
+        "available_in_seconds": 0,
+        "interval_seconds": 1,
+        "running": false
+      },
+      "limits": {
+        "call_burst": 20,
+        "call_timeout_seconds": 300,
+        "calls_per_second": 10,
+        "max_file_bytes": 8388608,
+        "max_job_bytes": 67108864,
+        "max_result_bytes": 65536,
+        "request_timeout_seconds": 60
+      },
+      "log_root": {
+        "reload_failed": false,
+        "skipped_rows": [],
+        "valid_jobs": 118,
+        "writable_warning": true
+      },
+      "server": {
+        "name": "nvidia-attribution",
+        "service_api": "2.0.0",
+        "upstream_commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+        "upstream_tags": [
+          "service-app-v2.0.0",
+          "blueprint-v0.1.0",
+          "attribution-lib-v0.5.0"
+        ],
+        "version": "52061f3"
+      },
+      "service": {
+        "address": "127.0.0.1:43715",
+        "compatible": false,
+        "configured": true,
+        "error_kind": "not_responding",
+        "healthy": false,
+        "next_step": "the Service did not answer in time; check it with attribution_service_status, and raise ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS if it is only slow",
+        "owner_check": "off",
+        "reachable": false,
+        "transport": "tcp",
+        "version": "",
+        "version_skew": false
+      }
+    },
+    "tool": "attribution_service_status"
+  },
+  "stdin_close": {
+    "audit": {
+      "msg": "diagnose",
+      "tool": "attribution_diagnose_job",
+      "job": "workload-0001",
+      "outcome": "failed",
+      "kind": "cancelled",
+      "attributor_id": "",
+      "session": "not_created",
+      "bytes_sent": 0,
+      "observations_sent": 0,
+      "observations_failed": 0,
+      "observations_duplicate": 0,
+      "duration_ms": 875,
+      "cache_hit": false
+    },
+    "close_to_exit_ms": 2
+  }
+}

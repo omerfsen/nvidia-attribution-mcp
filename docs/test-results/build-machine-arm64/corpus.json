@@ -1,0 +1,3818 @@
+{
+  "case": "corpus",
+  "claim": "All 118 corpus jobs, diagnosed once each through the binary on stdio against the real Service 2.0.0, cache off; each row is this server's answer beside the corpus manifest's.",
+  "diagnose_ms_total": 19389,
+  "jobs": [
+    {
+      "job": "workload-0001",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0001/node-0001/syslog.log",
+      "expected_evidence_path": "syslog/workload-0001/node-0001/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0001"
+      ],
+      "responsible_nodes": [
+        "node-0001"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 425
+    },
+    {
+      "job": "workload-0002",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0002/node-0002/syslog.log",
+      "expected_evidence_path": "syslog/workload-0002/node-0002/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0002"
+      ],
+      "responsible_nodes": [
+        "node-0002"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 144
+    },
+    {
+      "job": "workload-0003",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0003/node-0003/syslog.log",
+      "expected_evidence_path": "syslog/workload-0003/node-0003/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0003"
+      ],
+      "responsible_nodes": [
+        "node-0003"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 264
+    },
+    {
+      "job": "workload-0004",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0004/node-0004/syslog.log",
+      "expected_evidence_path": "syslog/workload-0004/node-0004/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0004"
+      ],
+      "responsible_nodes": [
+        "node-0004"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 143
+    },
+    {
+      "job": "workload-0005",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0005/node-0005/syslog.log",
+      "expected_evidence_path": "syslog/workload-0005/node-0005/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0005"
+      ],
+      "responsible_nodes": [
+        "node-0005"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 140
+    },
+    {
+      "job": "workload-0006",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0006/node-0006/syslog.log",
+      "expected_evidence_path": "syslog/workload-0006/node-0006/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0006"
+      ],
+      "responsible_nodes": [
+        "node-0006"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 175
+    },
+    {
+      "job": "workload-0007",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.10-NETIR_LINK_DOWN-PHY_LAYER_RETRANSMIT_TIMEOUT-0",
+      "root_symptom": "XID-149.10-NETIR_LINK_DOWN-PHY_LAYER_RETRANSMIT_TIMEOUT-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0007/node-0007/syslog.log",
+      "expected_evidence_path": "syslog/workload-0007/node-0007/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0007"
+      ],
+      "responsible_nodes": [
+        "node-0007"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 145
+    },
+    {
+      "job": "workload-0008",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.10-NETIR_LINK_DOWN-PHY_LAYER_RETRANSMIT_TIMEOUT-0",
+      "root_symptom": "XID-149.10-NETIR_LINK_DOWN-PHY_LAYER_RETRANSMIT_TIMEOUT-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0008/node-0008/syslog.log",
+      "expected_evidence_path": "syslog/workload-0008/node-0008/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0008"
+      ],
+      "responsible_nodes": [
+        "node-0008"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 173
+    },
+    {
+      "job": "workload-0009",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.10-NETIR_LINK_DOWN-PHY_LAYER_RETRANSMIT_TIMEOUT-0",
+      "root_symptom": "XID-149.10-NETIR_LINK_DOWN-PHY_LAYER_RETRANSMIT_TIMEOUT-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0009/node-0009/syslog.log",
+      "expected_evidence_path": "syslog/workload-0009/node-0009/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0009"
+      ],
+      "responsible_nodes": [
+        "node-0009"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 176
+    },
+    {
+      "job": "workload-0010",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+      "root_symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0010/node-0010/syslog.log",
+      "expected_evidence_path": "syslog/workload-0010/node-0010/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0010"
+      ],
+      "responsible_nodes": [
+        "node-0010"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 143
+    },
+    {
+      "job": "workload-0011",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+      "root_symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0011/node-0011/syslog.log",
+      "expected_evidence_path": "syslog/workload-0011/node-0011/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0011"
+      ],
+      "responsible_nodes": [
+        "node-0011"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 219
+    },
+    {
+      "job": "workload-0012",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+      "root_symptom": "XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0012/node-0012/syslog.log",
+      "expected_evidence_path": "syslog/workload-0012/node-0012/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0012"
+      ],
+      "responsible_nodes": [
+        "node-0012"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 207
+    },
+    {
+      "job": "workload-0013",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-48-GPU_ECC_DBE",
+      "root_symptom": "XID-48-GPU_ECC_DBE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0013/node-0013/syslog.log",
+      "expected_evidence_path": "syslog/workload-0013/node-0013/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0013"
+      ],
+      "responsible_nodes": [
+        "node-0013"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 176
+    },
+    {
+      "job": "workload-0014",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-48-GPU_ECC_DBE",
+      "root_symptom": "XID-48-GPU_ECC_DBE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0014/node-0014/syslog.log",
+      "expected_evidence_path": "syslog/workload-0014/node-0014/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0014"
+      ],
+      "responsible_nodes": [
+        "node-0014"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 166
+    },
+    {
+      "job": "workload-0015",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-48-GPU_ECC_DBE",
+      "root_symptom": "XID-48-GPU_ECC_DBE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0015/node-0015/syslog.log",
+      "expected_evidence_path": "syslog/workload-0015/node-0015/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0015"
+      ],
+      "responsible_nodes": [
+        "node-0015"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 177
+    },
+    {
+      "job": "workload-0016",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-95-UNCONTAINED_ERROR",
+      "root_symptom": "XID-95-UNCONTAINED_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0016/node-0016/syslog.log",
+      "expected_evidence_path": "syslog/workload-0016/node-0016/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0016"
+      ],
+      "responsible_nodes": [
+        "node-0016"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 139
+    },
+    {
+      "job": "workload-0017",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-95-UNCONTAINED_ERROR",
+      "root_symptom": "XID-95-UNCONTAINED_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0017/node-0017/syslog.log",
+      "expected_evidence_path": "syslog/workload-0017/node-0017/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0017"
+      ],
+      "responsible_nodes": [
+        "node-0017"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 161
+    },
+    {
+      "job": "workload-0018",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-95-UNCONTAINED_ERROR",
+      "root_symptom": "XID-95-UNCONTAINED_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0018/node-0018/syslog.log",
+      "expected_evidence_path": "syslog/workload-0018/node-0018/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0018"
+      ],
+      "responsible_nodes": [
+        "node-0018"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 209
+    },
+    {
+      "job": "workload-0019",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-119-GSP_RPC_TIMEOUT",
+      "root_symptom": "XID-119-GSP_RPC_TIMEOUT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0019/node-0019/syslog.log",
+      "expected_evidence_path": "syslog/workload-0019/node-0019/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0019"
+      ],
+      "responsible_nodes": [
+        "node-0019"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 141
+    },
+    {
+      "job": "workload-0020",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-119-GSP_RPC_TIMEOUT",
+      "root_symptom": "XID-119-GSP_RPC_TIMEOUT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0020/node-0020/syslog.log",
+      "expected_evidence_path": "syslog/workload-0020/node-0020/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0020"
+      ],
+      "responsible_nodes": [
+        "node-0020"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 141
+    },
+    {
+      "job": "workload-0021",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-119-GSP_RPC_TIMEOUT",
+      "root_symptom": "XID-119-GSP_RPC_TIMEOUT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0021/node-0021/syslog.log",
+      "expected_evidence_path": "syslog/workload-0021/node-0021/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0021"
+      ],
+      "responsible_nodes": [
+        "node-0021"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 178
+    },
+    {
+      "job": "workload-0022",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-120-GSP_ERROR",
+      "root_symptom": "XID-120-GSP_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0022/node-0022/syslog.log",
+      "expected_evidence_path": "syslog/workload-0022/node-0022/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0022"
+      ],
+      "responsible_nodes": [
+        "node-0022"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 143
+    },
+    {
+      "job": "workload-0023",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-120-GSP_ERROR",
+      "root_symptom": "XID-120-GSP_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0023/node-0023/syslog.log",
+      "expected_evidence_path": "syslog/workload-0023/node-0023/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0023"
+      ],
+      "responsible_nodes": [
+        "node-0023"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 178
+    },
+    {
+      "job": "workload-0024",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-120-GSP_ERROR",
+      "root_symptom": "XID-120-GSP_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0024/node-0024/syslog.log",
+      "expected_evidence_path": "syslog/workload-0024/node-0024/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0024"
+      ],
+      "responsible_nodes": [
+        "node-0024"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 178
+    },
+    {
+      "job": "workload-0025",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-74-NVLINK_ERROR",
+      "root_symptom": "XID-74-NVLINK_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0025/node-0025/syslog.log",
+      "expected_evidence_path": "syslog/workload-0025/node-0025/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0025"
+      ],
+      "responsible_nodes": [
+        "node-0025"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 143
+    },
+    {
+      "job": "workload-0026",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-74-NVLINK_ERROR",
+      "root_symptom": "XID-74-NVLINK_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0026/node-0026/syslog.log",
+      "expected_evidence_path": "syslog/workload-0026/node-0026/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0026"
+      ],
+      "responsible_nodes": [
+        "node-0026"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 150
+    },
+    {
+      "job": "workload-0027",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-74-NVLINK_ERROR",
+      "root_symptom": "XID-74-NVLINK_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0027/node-0027/syslog.log",
+      "expected_evidence_path": "syslog/workload-0027/node-0027/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0027"
+      ],
+      "responsible_nodes": [
+        "node-0027"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 181
+    },
+    {
+      "job": "workload-0028",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-143-GPU_INIT_ERROR",
+      "root_symptom": "XID-143-GPU_INIT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0028/node-0028/syslog.log",
+      "expected_evidence_path": "syslog/workload-0028/node-0028/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0028"
+      ],
+      "responsible_nodes": [
+        "node-0028"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 170
+    },
+    {
+      "job": "workload-0029",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-143-GPU_INIT_ERROR",
+      "root_symptom": "XID-143-GPU_INIT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0029/node-0029/syslog.log",
+      "expected_evidence_path": "syslog/workload-0029/node-0029/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0029"
+      ],
+      "responsible_nodes": [
+        "node-0029"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 137
+    },
+    {
+      "job": "workload-0030",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-143-GPU_INIT_ERROR",
+      "root_symptom": "XID-143-GPU_INIT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0030/node-0030/syslog.log",
+      "expected_evidence_path": "syslog/workload-0030/node-0030/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0030"
+      ],
+      "responsible_nodes": [
+        "node-0030"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 170
+    },
+    {
+      "job": "workload-0031",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-172-UNCORRECTABLE_SRAM_ERROR",
+      "root_symptom": "XID-172-UNCORRECTABLE_SRAM_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0031/node-0031/syslog.log",
+      "expected_evidence_path": "syslog/workload-0031/node-0031/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0031"
+      ],
+      "responsible_nodes": [
+        "node-0031"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 131
+    },
+    {
+      "job": "workload-0032",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-172-UNCORRECTABLE_SRAM_ERROR",
+      "root_symptom": "XID-172-UNCORRECTABLE_SRAM_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0032/node-0032/syslog.log",
+      "expected_evidence_path": "syslog/workload-0032/node-0032/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0032"
+      ],
+      "responsible_nodes": [
+        "node-0032"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 129
+    },
+    {
+      "job": "workload-0033",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-172-UNCORRECTABLE_SRAM_ERROR",
+      "root_symptom": "XID-172-UNCORRECTABLE_SRAM_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0033/node-0033/syslog.log",
+      "expected_evidence_path": "syslog/workload-0033/node-0033/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0033"
+      ],
+      "responsible_nodes": [
+        "node-0033"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 227
+    },
+    {
+      "job": "workload-0034",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.37-NETIR_LINK_DOWN-PEER_RESET_EVENT-0",
+      "root_symptom": "XID-149.37-NETIR_LINK_DOWN-PEER_RESET_EVENT-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0034/node-0034/syslog.log",
+      "expected_evidence_path": "syslog/workload-0034/node-0034/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0034"
+      ],
+      "responsible_nodes": [
+        "node-0034"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 260
+    },
+    {
+      "job": "workload-0035",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.37-NETIR_LINK_DOWN-PEER_RESET_EVENT-0",
+      "root_symptom": "XID-149.37-NETIR_LINK_DOWN-PEER_RESET_EVENT-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0035/node-0035/syslog.log",
+      "expected_evidence_path": "syslog/workload-0035/node-0035/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0035"
+      ],
+      "responsible_nodes": [
+        "node-0035"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 185
+    },
+    {
+      "job": "workload-0036",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.37-NETIR_LINK_DOWN-PEER_RESET_EVENT-0",
+      "root_symptom": "XID-149.37-NETIR_LINK_DOWN-PEER_RESET_EVENT-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0036/node-0036/syslog.log",
+      "expected_evidence_path": "syslog/workload-0036/node-0036/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0036"
+      ],
+      "responsible_nodes": [
+        "node-0036"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 190
+    },
+    {
+      "job": "workload-0037",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-64-INFOROM_DRAM_RETIREMENT_FAILURE",
+      "root_symptom": "XID-64-INFOROM_DRAM_RETIREMENT_FAILURE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0037/node-0037/syslog.log",
+      "expected_evidence_path": "syslog/workload-0037/node-0037/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0037"
+      ],
+      "responsible_nodes": [
+        "node-0037"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 165
+    },
+    {
+      "job": "workload-0038",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-64-INFOROM_DRAM_RETIREMENT_FAILURE",
+      "root_symptom": "XID-64-INFOROM_DRAM_RETIREMENT_FAILURE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0038/node-0038/syslog.log",
+      "expected_evidence_path": "syslog/workload-0038/node-0038/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0038"
+      ],
+      "responsible_nodes": [
+        "node-0038"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 159
+    },
+    {
+      "job": "workload-0039",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-64-INFOROM_DRAM_RETIREMENT_FAILURE",
+      "root_symptom": "XID-64-INFOROM_DRAM_RETIREMENT_FAILURE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0039/node-0039/syslog.log",
+      "expected_evidence_path": "syslog/workload-0039/node-0039/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0039"
+      ],
+      "responsible_nodes": [
+        "node-0039"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 166
+    },
+    {
+      "job": "workload-0040",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.33-NETIR_LINK_DOWN-PEER_DISABLE-0",
+      "root_symptom": "XID-149.33-NETIR_LINK_DOWN-PEER_DISABLE-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0040/node-0040/syslog.log",
+      "expected_evidence_path": "syslog/workload-0040/node-0040/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0040"
+      ],
+      "responsible_nodes": [
+        "node-0040"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 140
+    },
+    {
+      "job": "workload-0041",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.33-NETIR_LINK_DOWN-PEER_DISABLE-0",
+      "root_symptom": "XID-149.33-NETIR_LINK_DOWN-PEER_DISABLE-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0041/node-0041/syslog.log",
+      "expected_evidence_path": "syslog/workload-0041/node-0041/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0041"
+      ],
+      "responsible_nodes": [
+        "node-0041"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 132
+    },
+    {
+      "job": "workload-0042",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-149.33-NETIR_LINK_DOWN-PEER_DISABLE-0",
+      "root_symptom": "XID-149.33-NETIR_LINK_DOWN-PEER_DISABLE-0",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0042/node-0042/syslog.log",
+      "expected_evidence_path": "syslog/workload-0042/node-0042/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0042"
+      ],
+      "responsible_nodes": [
+        "node-0042"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 170
+    },
+    {
+      "job": "workload-0043",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "IB Error-12 Vendor-129 (IBV_WC_RETRY_EXC_ERR)",
+      "root_symptom": "IB Error-12 Vendor-129 (IBV_WC_RETRY_EXC_ERR)",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0043/application.log",
+      "expected_evidence_path": "applog/workload-0043/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0201"
+      ],
+      "responsible_nodes": [],
+      "log_text_node_hints": [
+        "node-0201"
+      ],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "node_outside_job",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 160
+    },
+    {
+      "job": "workload-0044",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "IB Error-12 Vendor-129 (IBV_WC_RETRY_EXC_ERR)",
+      "root_symptom": "IB Error-12 Vendor-129 (IBV_WC_RETRY_EXC_ERR)",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0044/application.log",
+      "expected_evidence_path": "applog/workload-0044/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0202"
+      ],
+      "responsible_nodes": [],
+      "log_text_node_hints": [
+        "node-0202"
+      ],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "node_outside_job",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 129
+    },
+    {
+      "job": "workload-0045",
+      "expected_outcome": "Fail Undetermined",
+      "attribution_outcome": "Fail Undetermined",
+      "terminal_state": "fail",
+      "sub_domain": "unattributed",
+      "expected_root_symptom": "Lustre Client Evicted",
+      "root_symptom": "Lustre Client Evicted",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0045/node-0203/syslog.log",
+      "expected_evidence_path": "syslog/workload-0045/node-0203/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 1,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0203"
+      ],
+      "responsible_nodes": [
+        "node-0203"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 167
+    },
+    {
+      "job": "workload-0046",
+      "expected_outcome": "Fail User",
+      "attribution_outcome": "Fail User",
+      "terminal_state": "fail",
+      "sub_domain": "application",
+      "expected_root_symptom": "cudaErrorIllegalAddress",
+      "root_symptom": "cudaErrorIllegalAddress",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0046/application.log",
+      "expected_evidence_path": "applog/workload-0046/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 2,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0207"
+      ],
+      "responsible_nodes": [
+        "node-0207"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 124
+    },
+    {
+      "job": "workload-0047",
+      "expected_outcome": "Fail User",
+      "attribution_outcome": "Fail User",
+      "terminal_state": "fail",
+      "sub_domain": "application",
+      "expected_root_symptom": "cudaErrorIllegalAddress",
+      "root_symptom": "cudaErrorIllegalAddress",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0047/application.log",
+      "expected_evidence_path": "applog/workload-0047/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 2,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0208"
+      ],
+      "responsible_nodes": [
+        "node-0208"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 124
+    },
+    {
+      "job": "workload-0048",
+      "expected_outcome": "Fail User",
+      "attribution_outcome": "Fail User",
+      "terminal_state": "fail",
+      "sub_domain": "application",
+      "expected_root_symptom": "cudaErrorIllegalAddress",
+      "root_symptom": "cudaErrorIllegalAddress",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0048/application.log",
+      "expected_evidence_path": "applog/workload-0048/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 2,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0209"
+      ],
+      "responsible_nodes": [
+        "node-0209"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 194
+    },
+    {
+      "job": "workload-0049",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-140-UNRECOVERABLE_ECC_ERROR_ESCAPE",
+      "root_symptom": "XID-140-UNRECOVERABLE_ECC_ERROR_ESCAPE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0049/node-0049/syslog.log",
+      "expected_evidence_path": "syslog/workload-0049/node-0049/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0049"
+      ],
+      "responsible_nodes": [
+        "node-0049"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 130
+    },
+    {
+      "job": "workload-0050",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-140-UNRECOVERABLE_ECC_ERROR_ESCAPE",
+      "root_symptom": "XID-140-UNRECOVERABLE_ECC_ERROR_ESCAPE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0050/node-0050/syslog.log",
+      "expected_evidence_path": "syslog/workload-0050/node-0050/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0050"
+      ],
+      "responsible_nodes": [
+        "node-0050"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 129
+    },
+    {
+      "job": "workload-0051",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-140-UNRECOVERABLE_ECC_ERROR_ESCAPE",
+      "root_symptom": "XID-140-UNRECOVERABLE_ECC_ERROR_ESCAPE",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0051/node-0051/syslog.log",
+      "expected_evidence_path": "syslog/workload-0051/node-0051/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0051"
+      ],
+      "responsible_nodes": [
+        "node-0051"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 168
+    },
+    {
+      "job": "workload-0052",
+      "expected_outcome": "Fail Undetermined",
+      "attribution_outcome": "Fail Undetermined",
+      "terminal_state": "fail",
+      "sub_domain": "unattributed",
+      "expected_root_symptom": "Lustre Client Evicted",
+      "root_symptom": "Lustre Client Evicted",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0052/node-0204/syslog.log",
+      "expected_evidence_path": "syslog/workload-0052/node-0204/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 1,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0204"
+      ],
+      "responsible_nodes": [
+        "node-0204"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 128
+    },
+    {
+      "job": "workload-0053",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "GPU is lost reported by slurm",
+      "root_symptom": "GPU is lost reported by slurm",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0053/application.log",
+      "expected_evidence_path": "applog/workload-0053/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 2,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0205"
+      ],
+      "responsible_nodes": [
+        "node-0205"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 158
+    },
+    {
+      "job": "workload-0054",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "cudaErrorDevicesUnavailable",
+      "root_symptom": "cudaErrorDevicesUnavailable",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0054/application.log",
+      "expected_evidence_path": "applog/workload-0054/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 2,
+      "evidence_marker_line": 1,
+      "manifest_responsible_nodes": [
+        "node-0206"
+      ],
+      "responsible_nodes": [
+        "node-0206"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 185
+    },
+    {
+      "job": "workload-0055",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-109-CTXSW_TIMEOUT_ERROR",
+      "root_symptom": "XID-109-CTXSW_TIMEOUT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0055/node-0055/syslog.log",
+      "expected_evidence_path": "syslog/workload-0055/node-0055/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0055"
+      ],
+      "responsible_nodes": [
+        "node-0055"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 137
+    },
+    {
+      "job": "workload-0056",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-109-CTXSW_TIMEOUT_ERROR",
+      "root_symptom": "XID-109-CTXSW_TIMEOUT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0056/node-0056/syslog.log",
+      "expected_evidence_path": "syslog/workload-0056/node-0056/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0056"
+      ],
+      "responsible_nodes": [
+        "node-0056"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 138
+    },
+    {
+      "job": "workload-0057",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-109-CTXSW_TIMEOUT_ERROR",
+      "root_symptom": "XID-109-CTXSW_TIMEOUT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0057/node-0057/syslog.log",
+      "expected_evidence_path": "syslog/workload-0057/node-0057/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0057"
+      ],
+      "responsible_nodes": [
+        "node-0057"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 178
+    },
+    {
+      "job": "workload-0058",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-110-SEC_FAULT_ERROR",
+      "root_symptom": "XID-110-SEC_FAULT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0058/node-0058/syslog.log",
+      "expected_evidence_path": "syslog/workload-0058/node-0058/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0058"
+      ],
+      "responsible_nodes": [
+        "node-0058"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 158
+    },
+    {
+      "job": "workload-0059",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-110-SEC_FAULT_ERROR",
+      "root_symptom": "XID-110-SEC_FAULT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0059/node-0059/syslog.log",
+      "expected_evidence_path": "syslog/workload-0059/node-0059/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0059"
+      ],
+      "responsible_nodes": [
+        "node-0059"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 149
+    },
+    {
+      "job": "workload-0060",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-110-SEC_FAULT_ERROR",
+      "root_symptom": "XID-110-SEC_FAULT_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0060/node-0060/syslog.log",
+      "expected_evidence_path": "syslog/workload-0060/node-0060/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0060"
+      ],
+      "responsible_nodes": [
+        "node-0060"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 169
+    },
+    {
+      "job": "workload-0063",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-121-C2C_ERROR",
+      "root_symptom": "XID-121-C2C_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0063/node-0063/syslog.log",
+      "expected_evidence_path": "syslog/workload-0063/node-0063/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0063"
+      ],
+      "responsible_nodes": [
+        "node-0063"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 167
+    },
+    {
+      "job": "workload-0064",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-121-C2C_ERROR",
+      "root_symptom": "XID-121-C2C_ERROR",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0064/node-0064/syslog.log",
+      "expected_evidence_path": "syslog/workload-0064/node-0064/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0064"
+      ],
+      "responsible_nodes": [
+        "node-0064"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 131
+    },
+    {
+      "job": "workload-0065",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "NS network connection lost",
+      "root_symptom": "NS network connection lost",
+      "root_symptom_match": "equal",
+      "root_source": "slurm_info",
+      "root_file": "",
+      "expected_evidence_path": "syslog/workload-0065/node-0065/syslog.log",
+      "root_file_ref_match": "no_file_ref",
+      "root_line": 0,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0065"
+      ],
+      "responsible_nodes": [
+        "node-0065"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 164
+    },
+    {
+      "job": "workload-0066",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "NS network connection lost",
+      "root_symptom": "NS network connection lost",
+      "root_symptom_match": "equal",
+      "root_source": "slurm_info",
+      "root_file": "",
+      "expected_evidence_path": "syslog/workload-0066/node-0066/syslog.log",
+      "root_file_ref_match": "no_file_ref",
+      "root_line": 0,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0066"
+      ],
+      "responsible_nodes": [
+        "node-0066"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 169
+    },
+    {
+      "job": "workload-0067",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "Fabric manager lost connection to all GPUs",
+      "root_symptom": "Fabric manager lost connection to all GPUs",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0067/node-0067/syslog.log",
+      "expected_evidence_path": "syslog/workload-0067/node-0067/syslog.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 4,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0067"
+      ],
+      "responsible_nodes": [
+        "node-0067"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 148
+    },
+    {
+      "job": "workload-0068",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "Fabric manager lost connection to all GPUs",
+      "root_symptom": "Fabric manager lost connection to all GPUs",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0068/node-0068/syslog.log",
+      "expected_evidence_path": "syslog/workload-0068/node-0068/syslog.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 5,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0068"
+      ],
+      "responsible_nodes": [
+        "node-0068"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 149
+    },
+    {
+      "job": "workload-0069",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+      "root_symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0069/application.log",
+      "expected_evidence_path": "applog/workload-0069/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 3,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [],
+      "responsible_nodes": [],
+      "log_text_node_hints": [],
+      "node_pairs": [
+        {
+          "src_node": "node-0069",
+          "dst_node": "node-0069-peer-0001"
+        },
+        {
+          "src_node": "node-0069-peer-0001",
+          "dst_node": "node-0069-peer-0002"
+        }
+      ],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 169
+    },
+    {
+      "job": "workload-0070",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+      "root_symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0070/application.log",
+      "expected_evidence_path": "applog/workload-0070/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [],
+      "responsible_nodes": [],
+      "log_text_node_hints": [],
+      "node_pairs": [
+        {
+          "src_node": "node-0070",
+          "dst_node": "node-0070-peer-0001"
+        }
+      ],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 151
+    },
+    {
+      "job": "workload-0071",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "ibv_open_device failed",
+      "root_symptom": "ibv_open_device failed",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0071/application.log",
+      "expected_evidence_path": "applog/workload-0071/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 4,
+      "evidence_marker_line": 3,
+      "manifest_responsible_nodes": [
+        "node-0071"
+      ],
+      "responsible_nodes": [
+        "node-0071"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 139
+    },
+    {
+      "job": "workload-0072",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "ibv_open_device failed",
+      "root_symptom": "ibv_open_device failed",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0072/application.log",
+      "expected_evidence_path": "applog/workload-0072/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 4,
+      "evidence_marker_line": 3,
+      "manifest_responsible_nodes": [
+        "node-0072"
+      ],
+      "responsible_nodes": [
+        "node-0072"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 173
+    },
+    {
+      "job": "workload-0073",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "No route to host",
+      "root_symptom": "No route to host",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0073/application.log",
+      "expected_evidence_path": "applog/workload-0073/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0073"
+      ],
+      "responsible_nodes": [],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "node_outside_job",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 134
+    },
+    {
+      "job": "workload-0074",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "No route to host",
+      "root_symptom": "No route to host",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0074/application.log",
+      "expected_evidence_path": "applog/workload-0074/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0074"
+      ],
+      "responsible_nodes": [],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "node_outside_job",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 126
+    },
+    {
+      "job": "workload-0075",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-156-RESOURCE_RETIREMENT_EVENT",
+      "root_symptom": "XID-156-RESOURCE_RETIREMENT_EVENT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0075/node-0075/syslog.log",
+      "expected_evidence_path": "syslog/workload-0075/node-0075/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0075"
+      ],
+      "responsible_nodes": [
+        "node-0075"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 200
+    },
+    {
+      "job": "workload-0076",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "XID-156-RESOURCE_RETIREMENT_EVENT",
+      "root_symptom": "XID-156-RESOURCE_RETIREMENT_EVENT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0076/node-0076/syslog.log",
+      "expected_evidence_path": "syslog/workload-0076/node-0076/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0076"
+      ],
+      "responsible_nodes": [
+        "node-0076"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 132
+    },
+    {
+      "job": "workload-0077",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "link down(east-west)",
+      "root_symptom": "link down(east-west)",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0077/application.log",
+      "expected_evidence_path": "applog/workload-0077/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 3,
+      "evidence_marker_line": 3,
+      "manifest_responsible_nodes": [
+        "node-0077"
+      ],
+      "responsible_nodes": [
+        "node-0077"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 142
+    },
+    {
+      "job": "workload-0078",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "link down(east-west)",
+      "root_symptom": "link down(east-west)",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0078/application.log",
+      "expected_evidence_path": "applog/workload-0078/application.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 3,
+      "evidence_marker_line": 3,
+      "manifest_responsible_nodes": [
+        "node-0078"
+      ],
+      "responsible_nodes": [
+        "node-0078"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "blame_from_workload_logs_only",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 181
+    },
+    {
+      "job": "workload-0079",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "local catastrophic error",
+      "root_symptom": "local catastrophic error",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0079/application.log",
+      "expected_evidence_path": "applog/workload-0079/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 4,
+      "evidence_marker_line": 3,
+      "manifest_responsible_nodes": [
+        "node-0079"
+      ],
+      "responsible_nodes": [],
+      "log_text_node_hints": [
+        "node-0079"
+      ],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 138
+    },
+    {
+      "job": "workload-0080",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "local catastrophic error",
+      "root_symptom": "local catastrophic error",
+      "root_symptom_match": "equal",
+      "root_source": "applog",
+      "root_file": "applog/workload-0080/application.log",
+      "expected_evidence_path": "applog/workload-0080/application.log",
+      "root_file_ref_match": "same_file_other_line",
+      "root_line": 4,
+      "evidence_marker_line": 3,
+      "manifest_responsible_nodes": [
+        "node-0080"
+      ],
+      "responsible_nodes": [],
+      "log_text_node_hints": [
+        "node-0080"
+      ],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "workload_logs_only",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 172
+    },
+    {
+      "job": "workload-0081",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "GspRmAlloc failed",
+      "root_symptom": "GspRmAlloc failed",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0081/node-0081/syslog.log",
+      "expected_evidence_path": "syslog/workload-0081/node-0081/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0081"
+      ],
+      "responsible_nodes": [
+        "node-0081"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 162
+    },
+    {
+      "job": "workload-0082",
+      "expected_outcome": "Fail InfraHW",
+      "attribution_outcome": "Fail InfraHW",
+      "terminal_state": "fail",
+      "sub_domain": "hardware",
+      "expected_root_symptom": "GspRmAlloc failed",
+      "root_symptom": "GspRmAlloc failed",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0082/node-0082/syslog.log",
+      "expected_evidence_path": "syslog/workload-0082/node-0082/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0082"
+      ],
+      "responsible_nodes": [
+        "node-0082"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 125
+    },
+    {
+      "job": "workload-0083",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "NUMA node memory exhaustion",
+      "root_symptom": "NUMA node memory exhaustion",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0083/node-0083/syslog.log",
+      "expected_evidence_path": "syslog/workload-0083/node-0083/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0083"
+      ],
+      "responsible_nodes": [
+        "node-0083"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 132
+    },
+    {
+      "job": "workload-0084",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "NUMA node memory exhaustion",
+      "root_symptom": "NUMA node memory exhaustion",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0084/node-0084/syslog.log",
+      "expected_evidence_path": "syslog/workload-0084/node-0084/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0084"
+      ],
+      "responsible_nodes": [
+        "node-0084"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 167
+    },
+    {
+      "job": "workload-0085",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "OOM kill of system service",
+      "root_symptom": "OOM kill of system service",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0085/node-0085/syslog.log",
+      "expected_evidence_path": "syslog/workload-0085/node-0085/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0085"
+      ],
+      "responsible_nodes": [
+        "node-0085"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 156
+    },
+    {
+      "job": "workload-0086",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "OOM kill of system service",
+      "root_symptom": "OOM kill of system service",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0086/node-0086/syslog.log",
+      "expected_evidence_path": "syslog/workload-0086/node-0086/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0086"
+      ],
+      "responsible_nodes": [
+        "node-0086"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 127
+    },
+    {
+      "job": "workload-0087",
+      "expected_outcome": "Fail User",
+      "attribution_outcome": "Fail User",
+      "terminal_state": "fail",
+      "sub_domain": "application",
+      "expected_root_symptom": "OOM kill of user task",
+      "root_symptom": "OOM kill of user task",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0087/node-0087/syslog.log",
+      "expected_evidence_path": "syslog/workload-0087/node-0087/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0087"
+      ],
+      "responsible_nodes": [
+        "node-0087"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 165
+    },
+    {
+      "job": "workload-0088",
+      "expected_outcome": "Fail User",
+      "attribution_outcome": "Fail User",
+      "terminal_state": "fail",
+      "sub_domain": "application",
+      "expected_root_symptom": "OOM kill of user task",
+      "root_symptom": "OOM kill of user task",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0088/node-0088/syslog.log",
+      "expected_evidence_path": "syslog/workload-0088/node-0088/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0088"
+      ],
+      "responsible_nodes": [
+        "node-0088"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 125
+    },
+    {
+      "job": "workload-0089",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "OOM kill of a system pod",
+      "root_symptom": "OOM kill of a system pod",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0089/node-0089/syslog.log",
+      "expected_evidence_path": "syslog/workload-0089/node-0089/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0089"
+      ],
+      "responsible_nodes": [
+        "node-0089"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 126
+    },
+    {
+      "job": "workload-0090",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "OOM kill of a system pod",
+      "root_symptom": "OOM kill of a system pod",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0090/node-0090/syslog.log",
+      "expected_evidence_path": "syslog/workload-0090/node-0090/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0090"
+      ],
+      "responsible_nodes": [
+        "node-0090"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 189
+    },
+    {
+      "job": "workload-0091",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "NV_ERR_FABRIC_MANAGER_NOT_PRESENT",
+      "root_symptom": "NV_ERR_FABRIC_MANAGER_NOT_PRESENT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0091/node-0091/syslog.log",
+      "expected_evidence_path": "syslog/workload-0091/node-0091/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0091"
+      ],
+      "responsible_nodes": [
+        "node-0091"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 124
+    },
+    {
+      "job": "workload-0092",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "NV_ERR_FABRIC_MANAGER_NOT_PRESENT",
+      "root_symptom": "NV_ERR_FABRIC_MANAGER_NOT_PRESENT",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0092/node-0092/syslog.log",
+      "expected_evidence_path": "syslog/workload-0092/node-0092/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0092"
+      ],
+      "responsible_nodes": [
+        "node-0092"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 160
+    },
+    {
+      "job": "workload-0093",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "NMI watchdog hard LOCKUP",
+      "root_symptom": "NMI watchdog hard LOCKUP",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0093/node-0093/syslog.log",
+      "expected_evidence_path": "syslog/workload-0093/node-0093/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0093"
+      ],
+      "responsible_nodes": [
+        "node-0093"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 161
+    },
+    {
+      "job": "workload-0094",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "NMI watchdog hard LOCKUP",
+      "root_symptom": "NMI watchdog hard LOCKUP",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0094/node-0094/syslog.log",
+      "expected_evidence_path": "syslog/workload-0094/node-0094/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0094"
+      ],
+      "responsible_nodes": [
+        "node-0094"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 125
+    },
+    {
+      "job": "workload-0095",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "general protection fault",
+      "root_symptom": "general protection fault",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0095/node-0095/syslog.log",
+      "expected_evidence_path": "syslog/workload-0095/node-0095/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0095"
+      ],
+      "responsible_nodes": [
+        "node-0095"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 138
+    },
+    {
+      "job": "workload-0096",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "general protection fault",
+      "root_symptom": "general protection fault",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0096/node-0096/syslog.log",
+      "expected_evidence_path": "syslog/workload-0096/node-0096/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0096"
+      ],
+      "responsible_nodes": [
+        "node-0096"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 160
+    },
+    {
+      "job": "workload-0097",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "kernel invalid memory access",
+      "root_symptom": "kernel invalid memory access",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0097/node-0097/syslog.log",
+      "expected_evidence_path": "syslog/workload-0097/node-0097/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0097"
+      ],
+      "responsible_nodes": [
+        "node-0097"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 124
+    },
+    {
+      "job": "workload-0098",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "kernel invalid memory access",
+      "root_symptom": "kernel invalid memory access",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0098/node-0098/syslog.log",
+      "expected_evidence_path": "syslog/workload-0098/node-0098/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0098"
+      ],
+      "responsible_nodes": [
+        "node-0098"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 125
+    },
+    {
+      "job": "workload-0099",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "System is powering down",
+      "root_symptom": "System is powering down",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0099/node-0099/syslog.log",
+      "expected_evidence_path": "syslog/workload-0099/node-0099/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0099"
+      ],
+      "responsible_nodes": [
+        "node-0099"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 167
+    },
+    {
+      "job": "workload-0100",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "System is powering down",
+      "root_symptom": "System is powering down",
+      "root_symptom_match": "equal",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0100/node-0100/syslog.log",
+      "expected_evidence_path": "syslog/workload-0100/node-0100/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0100"
+      ],
+      "responsible_nodes": [
+        "node-0100"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 155
+    },
+    {
+      "job": "workload-0101",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "Node failure reported by slurm",
+      "root_symptom": "Node failure reported by slurm",
+      "root_symptom_match": "equal",
+      "root_source": "slurm_info",
+      "root_file": "",
+      "expected_evidence_path": "syslog/workload-0101/node-0101/syslog.log",
+      "root_file_ref_match": "no_file_ref",
+      "root_line": 0,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 2,
+      "duration_ms": 128
+    },
+    {
+      "job": "workload-0102",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0102/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0102/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 136
+    },
+    {
+      "job": "workload-0103",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0103/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0103/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 145
+    },
+    {
+      "job": "workload-0104",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0104/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0104/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 158
+    },
+    {
+      "job": "workload-0105",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0105/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0105/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 198
+    },
+    {
+      "job": "workload-0106",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0106/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0106/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 176
+    },
+    {
+      "job": "workload-0107",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0107/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0107/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 194
+    },
+    {
+      "job": "workload-0108",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0108/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0108/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 203
+    },
+    {
+      "job": "workload-0109",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0109/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0109/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 212
+    },
+    {
+      "job": "workload-0110",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0110/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0110/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 245
+    },
+    {
+      "job": "workload-0111",
+      "expected_outcome": "Fail InfraSW",
+      "attribution_outcome": "Fail InfraSW",
+      "terminal_state": "fail",
+      "sub_domain": "system_software",
+      "expected_root_symptom": "Node failure reported by slurm",
+      "root_symptom": "Node failure reported by slurm",
+      "root_symptom_match": "equal",
+      "root_source": "slurm_info",
+      "root_file": "",
+      "expected_evidence_path": "syslog/workload-0111/node-0101/syslog.log",
+      "root_file_ref_match": "no_file_ref",
+      "root_line": 0,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 2,
+      "duration_ms": 133
+    },
+    {
+      "job": "workload-0112",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0112/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0112/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 139
+    },
+    {
+      "job": "workload-0113",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0113/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0113/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 151
+    },
+    {
+      "job": "workload-0114",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0114/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0114/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 163
+    },
+    {
+      "job": "workload-0115",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0115/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0115/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 197
+    },
+    {
+      "job": "workload-0116",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0116/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0116/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 187
+    },
+    {
+      "job": "workload-0117",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0117/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0117/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 186
+    },
+    {
+      "job": "workload-0118",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0118/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0118/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 201
+    },
+    {
+      "job": "workload-0119",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0119/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0119/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 211
+    },
+    {
+      "job": "workload-0120",
+      "expected_outcome": "Fail MultiCategory",
+      "attribution_outcome": "Fail MultiCategory",
+      "terminal_state": "fail",
+      "sub_domain": "ambiguous",
+      "expected_root_symptom": "XID-31",
+      "root_symptom": "XID-31-MMU_ERR_FLT",
+      "root_symptom_match": "manifest_is_prefix",
+      "root_source": "syslog",
+      "root_file": "syslog/workload-0120/node-0101/syslog.log",
+      "expected_evidence_path": "syslog/workload-0120/node-0101/syslog.log",
+      "root_file_ref_match": "marker_line",
+      "root_line": 2,
+      "evidence_marker_line": 2,
+      "manifest_responsible_nodes": [
+        "node-0101"
+      ],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "evidence_status": "complete",
+      "evidence_basis": "host_logs",
+      "caveats": [
+        "not_cached"
+      ],
+      "session": "deleted",
+      "symptoms_total": 1,
+      "duration_ms": 257
+    }
+  ],
+  "machine": "build machine (arm64)",
+  "recorded": "2026-11-28T21:30:34Z",
+  "settings": {
+    "cache_mib": 0,
+    "interval_seconds": 1,
+    "max_symptoms": 50,
+    "service_uid": "0"
+  }
+}
