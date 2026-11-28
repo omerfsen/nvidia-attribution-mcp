@@ -1,0 +1,8 @@
+*
+!go.mod
+!go.sum
+!version.txt
+!cmd
+!pkg
+**/*_test.go
+**/testdata

@@ -11,9 +11,13 @@ GO := nice -n 10 go
 GOPAR := -p 2
 GOLANGCI_LINT := $(HOME)/go/bin/golangci-lint
 PYTHON := lab/.venv/bin/python
+IMAGE ?= nvidia-attribution-mcp:local
+# The race detector needs a 48-bit address space on arm64; the build machine's kernel has 47 bits,
+# so test-race-amd64 runs it in an emulated amd64 container.
+RACE_IMAGE := golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
 
 .PHONY: help build vet lint test docs scenarios lab-core lab-record goldens-setup goldens lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus \
-	lab-corpus-verify e2e evals
+	lab-corpus-verify e2e evals wire image e2e-image test-race-amd64 scan
 
 help:
 	@echo "  make build              build $(BINARY), static, CGO_ENABLED=0"
@@ -41,6 +45,13 @@ help:
 	@echo "                          (make lab-up first); writes docs/test-results/$(RESULTS_LABEL)"
 	@echo "  make evals              build, then check every answer in docs/evals/evals.xml through the binary"
 	@echo "                          against the running lab Service (make lab-up first)"
+	@echo "  make wire               build, then the raw JSON-RPC wire test on the binary; no Service needed"
+	@echo "  make image              build the server's image as $(IMAGE); the version comes from version.txt"
+	@echo "  make e2e-image          image, then the image e2e: deploy/service.sh and deploy/mcp.sh run as written"
+	@echo "                          (needs the lab image from make lab-build, not make lab-up);"
+	@echo "                          writes docs/test-results/$(RESULTS_LABEL)/image.json"
+	@echo "  make test-race-amd64    the unit tests with the race detector in an emulated amd64 container"
+	@echo "  make scan               govulncheck, OSV, Trivy (telemetry off) and mcp-scanner; the tools must be installed"
 
 build:
 	CGO_ENABLED=0 $(GO) build $(GOPAR) -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) \
@@ -130,3 +141,45 @@ evals: build
 	mkdir -p docs/test-results/$(RESULTS_LABEL)
 	$(E2E_ENV) E2E_RESULTS=$(CURDIR)/docs/test-results/$(RESULTS_LABEL) \
 		$(GO) test -tags evals -p 1 -count=1 -v -timeout 20m ./tests/evals/
+
+# The raw wire test alone, as dependency PRs run it. Nothing needs to listen on LAB_PORT: the
+# one call that reaches for the Service is the status tool, which reports it unreachable.
+wire: build
+	$(GO) vet -tags e2e ./tests/e2e/
+	E2E_BINARY=$(CURDIR)/$(BINARY) LAB_PORT=$${LAB_PORT:-18000} RESULTS_LABEL=$(RESULTS_LABEL) \
+		$(GO) test -tags e2e -p 1 -count=1 -v -run '^TestItSpeaksTheLatestProtocol$$' ./tests/e2e/
+
+# No provenance attestation locally, so the image ID is the manifest digest and stays put
+# across cached rebuilds, as for the lab image.
+image:
+	nice -n 10 docker build --provenance=false -t $(IMAGE) .
+
+# The image through the permission manifest: deploy/service.sh starts its own Service container
+# (no network at all) from the lab image, and deploy/mcp.sh starts the server in its namespace.
+# make lab-up is not needed; on a small machine stop it first, as each Service may use 2 GiB.
+e2e-image: image
+	$(GO) vet -tags 'e2e image' ./tests/e2e/
+	mkdir -p docs/test-results/$(RESULTS_LABEL)
+	E2E_IMAGE=$(IMAGE) LAB_IMAGE=$$(. lab/service/pin.env && echo $$LAB_IMAGE) RESULTS_LABEL=$(RESULTS_LABEL) \
+		E2E_RESULTS=$(CURDIR)/docs/test-results/$(RESULTS_LABEL) \
+		$(GO) test -tags 'e2e image' -p 1 -count=1 -v -timeout 20m -run '^TestImage' ./tests/e2e/
+
+# GOGC=off: the Go collector crashed under qemu user emulation in the sibling server. Slow on
+# the build machine: run it alone.
+test-race-amd64:
+	go mod download
+	docker run --rm --platform linux/amd64 --network=none -e GOGC=off -e GOTOOLCHAIN=local -e GOFLAGS=-mod=mod \
+		-e GOCACHE=/tmp/gocache -v "$(CURDIR)":/src:ro -v "$$(go env GOMODCACHE)":/go/pkg/mod:ro -w /src \
+		$(RACE_IMAGE) go test -race -count=1 -timeout 90m ./...
+
+# mcp-scanner starts the binary on an empty log root, with a Service URL so all seven tools are
+# listed; it only reads tools/list.
+scan: build image
+	govulncheck ./...
+	osv-scanner scan source -r .
+	trivy image --disable-telemetry --severity HIGH,CRITICAL --exit-code 1 $(IMAGE)
+	mkdir -p bin/scan-root && chmod 755 bin/scan-root && echo '[]' > bin/scan-root/contexts.json && \
+		chmod 644 bin/scan-root/contexts.json
+	mcp-scanner --analyzers yara,schema stdio --stdio-command $(CURDIR)/$(BINARY) \
+		--stdio-env ATTRIBUTION_MCP_LOG_ROOT=$(CURDIR)/bin/scan-root \
+		--stdio-env ATTRIBUTION_MCP_SERVICE_URL=http://127.0.0.1:18000

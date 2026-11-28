@@ -1,0 +1,258 @@
+# ci - this repo's own checks, not vendored from cicd. The vendored go-binaries pipeline
+# already runs go vet and go test -race; this adds what only this repo has:
+#   - lint: gofmt, go vet and golangci-lint (make lint), golangci-lint on the tagged test
+#     packages, and shellcheck on the lab and deploy scripts. Every PR.
+#   - unit: make test with the pinned upstream tree fetched by SHA, so the catalog and
+#     taxonomy checks against it run instead of skipping. Every PR.
+#   - generated: make docs and make scenarios must leave the tree unchanged: the catalog,
+#     enums_gen.go, docs/tools.{json,md} and the scenario goldens. Every PR.
+#   - deps: on a PR that changes go.mod or go.sum, the tools.json drift test and the raw
+#     wire test on the built binary (no Service needed), so an SDK bump that moves the tool
+#     surface or the wire cannot pass unseen.
+#   - e2e-service: the real Attribution Service, built from the pinned upstream commit
+#     (never pushed), then make e2e, make evals and make e2e-image (the server's image run by
+#     deploy/mcp.sh, the permission manifest). On main, nightly, by hand, and on PRs that
+#     touch the log reader, the connector, the Service client, the verdict projector, the
+#     pin, the e2e suites or the run scripts. Results are uploaded, not compared: they carry
+#     fresh timings each run.
+#   - govulncheck: fails only on a vulnerability the code can reach.
+# Trivy (image and dependencies) runs in docker.yml, OSV and gitleaks in security.yml.
+#
+# Kill switches in .github/cicd/config, read from the base commit: CI_ENABLED=false stops
+# every job here; E2E_SERVICE_ENABLED=false stops e2e-service alone.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+# Nothing by default; each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GOTOOLCHAIN: local
+  GOLANGCI_LINT_VERSION: v2.15.0
+  GOVULNCHECK_VERSION: v1.9.0
+
+jobs:
+  # Reads this repo's settings from the BASE of a PR (or the pushed commit), never
+  # from the PR's own head, so a PR cannot switch off its own checks.
+  switch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      pull-requests: read  # the changed files, for e2e-service and deps
+    outputs:
+      on: ${{ steps.s.outputs.on }}
+      runner: ${{ steps.s.outputs.runner }}
+      e2e: ${{ steps.s.outputs.e2e }}
+      deps: ${{ steps.s.outputs.deps }}
+    steps:
+      - id: s
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.event.pull_request.base.sha || github.sha }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          # true for a PR from a fork: its code never runs on a self-hosted runner.
+          FORK: ${{ github.event.pull_request.head.repo.full_name != '' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          gh api "repos/$REPO/contents/.github/cicd/config?ref=$REF" --jq .content 2>/dev/null | base64 -d > "$RUNNER_TEMP/config" || true
+          conf() { sed -n "s/^$1=//p" "$RUNNER_TEMP/config" | tail -1 | tr -d '"'; }
+          if [ "$(conf CI_ENABLED)" = "false" ]; then
+            echo "CI_ENABLED is false in .github/cicd/config; nothing runs"
+            printf 'on=false\nrunner="ubuntu-24.04"\ne2e=false\ndeps=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Where the other jobs run: a runner label, or a JSON list of labels
+          # for a self-hosted runner. This job itself stays hosted, so a dead
+          # runner cannot stop it deciding. A fork PR always runs hosted.
+          runner() {  # runner <KEY>: the runs-on value, as JSON for fromJSON
+            local x j
+            x=$(sed -n "s/^$1=//p" "$RUNNER_TEMP/config" | tail -1)  # raw: a JSON list keeps its quotes
+            case "$x" in
+              "") j='"ubuntu-24.04"' ;;
+              \[*) j=$(jq -ce 'select(type == "array" and length > 0 and all(.[]; type == "string" and test("^[A-Za-z0-9._-]+$")))' <<<"$x" 2>/dev/null) || j= ;;
+              *) x=$(tr -d '"' <<<"$x"); if [[ $x =~ ^[A-Za-z0-9._-]+$ ]]; then j=$(jq -nc --arg l "$x" '$l'); else j=; fi ;;
+            esac
+            if [ -z "$j" ]; then echo "::error::$1 must be a runner label or a JSON list of labels, not '$x'" >&2; return 1; fi
+            if [ "$FORK" = true ] && [ "$j" != '"ubuntu-24.04"' ]; then
+              echo "::notice::A PR from a fork runs on ubuntu-24.04, whatever $1 says" >&2; j='"ubuntu-24.04"'
+            fi
+            echo "$j"
+          }
+          r=$(runner CI_RUNNER) || { printf 'runner="ubuntu-24.04"\ne2e=false\ndeps=false\n' >> "$GITHUB_OUTPUT"; exit 1; }
+          # A PR's changed files decide the PR-only jobs. Any doubt (no list, a list
+          # GitHub cut short) runs them.
+          e2e=true; deps=false
+          if [ "$EVENT" = pull_request ]; then
+            e2e=false
+            if [[ $PR =~ ^[0-9]+$ ]] && files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename') \
+                && [ -n "$files" ] && [ "$(wc -l <<<"$files")" -lt 3000 ]; then
+              # The log reader, the connector, the Service client, the verdict projector, the
+              # pin, the suites that run against the Service, and the run scripts.
+              if grep -Eq '^(pkg/(logroot|entries|svcclient|verdict)/|internal/upstream/|lab/service/|tests/(e2e|evals)/|deploy/|Dockerfile$|docs/evals/)' <<<"$files"; then e2e=true; fi
+              if grep -Eq '(^|/)go\.(mod|sum)$' <<<"$files"; then deps=true; fi
+            else
+              echo "::notice::No complete file list for this PR; every PR-only job runs"
+              e2e=true; deps=true
+            fi
+          fi
+          if [ "$e2e" = true ] && [ "$(conf E2E_SERVICE_ENABLED)" = "false" ]; then
+            echo "::notice::E2E_SERVICE_ENABLED is false in .github/cicd/config; the real-Service e2e does not run"
+            e2e=false
+          fi
+          { echo "runner=$r"; echo "on=true"; echo "e2e=$e2e"; echo "deps=$deps"; } >> "$GITHUB_OUTPUT"
+
+  lint:
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
+    runs-on: ${{ fromJSON(needs.switch.outputs.runner) }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      # make lint runs golangci-lint from ~/go/bin, and skips it when it is not there.
+      - name: Install golangci-lint
+        run: GOBIN="$HOME/go/bin" go install "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$GOLANGCI_LINT_VERSION"
+      - run: make lint
+      - name: The tagged test packages
+        run: |
+          go vet -tags 'e2e image' ./tests/e2e/
+          go vet -tags evals ./tests/evals/
+          go vet -tags lab ./tests/lab/
+          "$HOME/go/bin/golangci-lint" run --build-tags e2e,evals,lab,image ./tests/...
+      # shellcheck is on the hosted image.
+      - name: shellcheck
+        run: shellcheck -x deploy/*.sh lab/service/*.sh lab/corpus/*.sh lab/goldens/*.sh
+
+  unit:
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
+    runs-on: ${{ fromJSON(needs.switch.outputs.runner) }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      # The pinned upstream tree, fetched by SHA and re-hashed against its tree hash.
+      - run: make lab-fetch
+      - run: make test
+      - run: make lab-corpus-verify
+
+  generated:
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
+    runs-on: ${{ fromJSON(needs.switch.outputs.runner) }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: make lab-fetch
+      - run: make docs scenarios
+      - name: Generated files are up to date
+        run: |
+          if ! git diff --exit-code --stat; then
+            echo "::error::make docs scenarios changed the files above; run them and commit the result"
+            exit 1
+          fi
+
+  deps:
+    needs: switch
+    if: needs.switch.outputs.on == 'true' && needs.switch.outputs.deps == 'true'
+    runs-on: ${{ fromJSON(needs.switch.outputs.runner) }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: tools.json drift
+        run: go test -count=1 ./pkg/server/ -run '^TestToolDocsMatchTheServer$' -v
+      - name: Raw wire test
+        run: make wire
+
+  e2e-service:
+    needs: switch
+    if: needs.switch.outputs.on == 'true' && needs.switch.outputs.e2e == 'true'
+    runs-on: ${{ fromJSON(needs.switch.outputs.runner) }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      RESULTS_LABEL: ci-amd64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      # Fetches the pinned commit by SHA, checks its tree hash, and builds the Service image
+      # with its bases pinned by digest. A local image only: nothing here pushes.
+      - run: make lab-build
+      - run: make lab-corpus-verify
+      - run: make lab-up
+      - run: make e2e
+      - run: make evals
+      # The image e2e starts its own Service container with no network; stop the lab one
+      # first so the two never share a runner's memory.
+      - run: make lab-down
+      - run: make e2e-image
+      - name: Service log
+        if: failure()
+        run: docker logs nvidia-attribution-mcp-lab-service 2>&1 | tail -200 || true
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: e2e-results-ci-amd64
+          path: docs/test-results/ci-amd64/
+          if-no-files-found: ignore
+
+  govulncheck:
+    needs: switch
+    if: needs.switch.outputs.on == 'true'
+    runs-on: ${{ fromJSON(needs.switch.outputs.runner) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION" ./...

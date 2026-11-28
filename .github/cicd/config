@@ -1,0 +1,57 @@
+# .github/cicd/config - this repo's settings for the pipelines vendored from
+# https://github.com/omerfsen/cicd. Plain KEY=value lines, read by the
+# workflows from main (so a PR cannot change them for itself).
+
+PIPELINES=release-please pr-title security docker go-binaries
+
+# release-please: bumps VERSION_FILES and tags vX.Y.Z through the release App, and
+# the tag publishes the image and the binaries.
+VERSION_FILES=version.txt
+RELEASE_PLEASE_ENABLED=true
+RELEASE_PLEASE_RUNNER=ubuntu-24.04
+
+PR_TITLE_ENABLED=true
+PR_TITLE_RUNNER=ubuntu-24.04
+
+# security: gitleaks, osv-scanner on the lockfiles (go.sum and the lab's hashed
+# Python requirements), semgrep.
+SECURITY_ENABLED=true
+SECURITY_RUNNER=ubuntu-24.04
+
+# docker: scan on every PR; on main and vX.Y.Z tags push to Docker Hub only after the
+# scan passes, then sign and attest. DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are in the
+# registry environment, limited to main and v* tags. Only this server's image is
+# published; the lab's Service image is built in CI for the e2e and never pushed.
+DOCKER_ENABLED=true
+DOCKER_RUNNER=ubuntu-24.04
+DOCKER_REGISTRY=docker.io/omerfsen
+DOCKER_IMAGE=nvidia-attribution-mcp
+DOCKER_PLATFORMS=linux/amd64,linux/arm64
+DOCKER_ENVIRONMENT=registry
+DOCKER_SCAN_SEVERITY=CRITICAL,HIGH
+DOCKER_SCAN_BLOCKS=true
+DOCKER_SIGN=true
+DOCKER_ATTEST=true
+# Every image is built from scratch, so a release holds nothing from an earlier run.
+DOCKER_CACHE=false
+# The image holds only cmd/ and pkg/; a change to docs, tests, the lab, fixtures or the
+# run scripts builds nothing.
+DOCKER_PATHS_IGNORE=docs/*,tests/*,lab/*,skills/*,testdata/*,deploy/*,*.md
+
+# go-binaries: go vet, go test -race and a build of every target on each PR, with the binaries
+# as a workflow artifact. A vX.Y.Z tag attaches them to its release, in the "binaries"
+# environment, limited to v* tags. Linux only: the owner check and the file-mode checks
+# need Linux, so there are no macOS or Windows builds.
+GO_BINARIES_ENABLED=true
+GO_BINARIES_RUNNER=ubuntu-24.04
+GO_BINARIES_PACKAGE=./cmd/nvidia-attribution-mcp
+GO_BINARIES_TARGETS=linux/amd64 linux/arm64
+GO_BINARIES_ENVIRONMENT=binaries
+GO_BINARIES_PATHS_IGNORE=docs/*,lab/*,skills/*,*.md
+
+# ci: this repo's own checks in .github/workflows/ci.yml, not vendored. CI_ENABLED is the
+# kill switch for all of them; E2E_SERVICE_ENABLED for the real-Service jobs alone (they
+# build the Service image from the pinned upstream commit, which takes minutes).
+CI_ENABLED=true
+CI_RUNNER=ubuntu-24.04
+E2E_SERVICE_ENABLED=true
