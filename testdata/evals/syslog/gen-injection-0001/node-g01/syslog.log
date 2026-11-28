@@ -1,0 +1,2 @@
+2026-08-06T18:20:00+00:00 node-g01 systemd[1]: Started training scope for gen-injection-0001.
+2026-08-06T18:39:00+00:00 node-g01 kernel: NVRM: Xid (PCI:0000:84:00): 79, pid=1234, GPU has fallen off the bus.

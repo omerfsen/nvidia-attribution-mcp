@@ -13,7 +13,7 @@ GOLANGCI_LINT := $(HOME)/go/bin/golangci-lint
 PYTHON := lab/.venv/bin/python
 
 .PHONY: help build vet lint test docs scenarios lab-core lab-record goldens-setup goldens lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus \
-	lab-corpus-verify
+	lab-corpus-verify e2e evals
 
 help:
 	@echo "  make build              build $(BINARY), static, CGO_ENABLED=0"
@@ -37,6 +37,10 @@ help:
 	@echo "  make lab-down           stop the Service and remove its network"
 	@echo "  make lab-corpus         stage the upstream sample corpus into testdata/lab and write testdata/lab/SOURCES"
 	@echo "  make lab-corpus-verify  check testdata/lab against the git blob hashes in testdata/lab/SOURCES (offline)"
+	@echo "  make e2e                build, then the e2e suite through the binary against the running lab Service"
+	@echo "                          (make lab-up first); writes docs/test-results/$(RESULTS_LABEL)"
+	@echo "  make evals              build, then check every answer in docs/evals/evals.xml through the binary"
+	@echo "                          against the running lab Service (make lab-up first)"
 
 build:
 	CGO_ENABLED=0 $(GO) build $(GOPAR) -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) \
@@ -106,3 +110,21 @@ lab-corpus:
 
 lab-corpus-verify:
 	lab/corpus/verify.sh
+
+# The e2e suite and the evals: the built binary over stdio against the running lab Service
+# (make lab-up), one test at a time. LAB_CONTAINER lets the suite read the Service's log.
+RESULTS_LABEL ?= build-machine-arm64
+E2E_ENV = E2E_BINARY=$(CURDIR)/$(BINARY) LAB_PORT=$${LAB_PORT:-18000} \
+	LAB_CONTAINER=$$(. lab/service/pin.env && echo $$LAB_CONTAINER) LAB_IMAGE=$$(. lab/service/pin.env && echo $$LAB_IMAGE)
+
+e2e: build
+	$(GO) vet -tags e2e ./tests/e2e/
+	mkdir -p docs/test-results/$(RESULTS_LABEL)
+	$(E2E_ENV) E2E_RESULTS=$(CURDIR)/docs/test-results/$(RESULTS_LABEL) \
+		$(GO) test -tags e2e -p 1 -count=1 -v -timeout 30m ./tests/e2e/
+
+evals: build
+	$(GO) vet -tags evals ./tests/evals/
+	mkdir -p docs/test-results/$(RESULTS_LABEL)
+	$(E2E_ENV) E2E_RESULTS=$(CURDIR)/docs/test-results/$(RESULTS_LABEL) \
+		$(GO) test -tags evals -p 1 -count=1 -v -timeout 20m ./tests/evals/
