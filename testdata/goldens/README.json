@@ -1,0 +1,12 @@
+{
+ "generator": "lab/goldens/gen.py",
+ "python": "3.12.16",
+ "upstream_commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+ "upstream_tree": "832609acc18cf4805ad15aaa138ab00bfcbf9751",
+ "differences_skipped_in_comparison": [
+  "metadata.agent (ours is nvidia-attribution-mcp/<version>/<random>)",
+  "workload.name only where it differs from the row id (ours is always the id; equal on the corpus)",
+  "workload.username (upstream sends the context's user_name; ours is always empty)",
+  "context.is_prefiltered (upstream sends the default false; ours omits it)"
+ ]
+}

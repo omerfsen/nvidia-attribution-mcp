@@ -4,10 +4,25 @@ export GOTOOLCHAIN := local
 # Read the upstream commit from an existing clone with git archive (offline) instead of fetching it by SHA.
 # The clone is only read. Leave unset to fetch from GitHub.
 export ATTRIBUTION_CLONE
+BINARY := bin/nvidia-attribution-mcp
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# The build machine is shared: lower priority, and two packages at a time.
+GO := nice -n 10 go
+GOPAR := -p 2
+GOLANGCI_LINT := $(HOME)/go/bin/golangci-lint
+PYTHON := lab/.venv/bin/python
 
-.PHONY: help lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus lab-corpus-verify
+.PHONY: help build vet lint test lab-core goldens-setup goldens lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus \
+	lab-corpus-verify
 
 help:
+	@echo "  make build              build $(BINARY), static, CGO_ENABLED=0"
+	@echo "  make vet                go vet"
+	@echo "  make lint               gofmt, go vet, and golangci-lint when $(GOLANGCI_LINT) exists"
+	@echo "  make test               unit tests, parity goldens included; no Service needed"
+	@echo "  make lab-core           the core packages against the running lab Service (make lab-up first)"
+	@echo "  make goldens-setup      create lab/.venv (CPython 3.12 by uv, hashed requirements; uses the network)"
+	@echo "  make goldens            rewrite testdata/goldens with the pinned Blueprint (needs lab-fetch; offline)"
 	@echo "  make lab-fetch          fetch the pinned upstream tree into lab/service/.work/src and verify its SHA and tree"
 	@echo "                          (ATTRIBUTION_CLONE=<dir> reads it from a local clone with git archive)"
 	@echo "  make lab-build          lab-fetch, then build the lab Service image (lab/service/pin.env: LAB_IMAGE)"
@@ -18,6 +33,35 @@ help:
 	@echo "  make lab-down           stop the Service and remove its network"
 	@echo "  make lab-corpus         stage the upstream sample corpus into testdata/lab and write testdata/lab/SOURCES"
 	@echo "  make lab-corpus-verify  check testdata/lab against the git blob hashes in testdata/lab/SOURCES (offline)"
+
+build:
+	CGO_ENABLED=0 $(GO) build $(GOPAR) -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $(BINARY) \
+		./cmd/nvidia-attribution-mcp
+
+vet:
+	$(GO) vet $(GOPAR) ./...
+
+lint: vet
+	test -z "$$(gofmt -l .)"
+	@if [ -x "$(GOLANGCI_LINT)" ]; then $(GOLANGCI_LINT) run ./...; else echo "golangci-lint not found: skipped"; fi
+
+# No -race here: the build machine's kernel has a 47-bit address space, where the race
+# detector cannot run.
+test:
+	$(GO) test $(GOPAR) -count=1 ./...
+
+# The core packages (log root, connector, Service client) against the running lab Service
+# (make lab-up): the representative corpus jobs, checked against the manifest.
+lab-core:
+	$(GO) vet -tags lab ./tests/lab/
+	LAB_PORT=$${LAB_PORT:-18000} $(GO) test -tags lab -count=1 -v ./tests/lab/
+
+goldens-setup:
+	lab/goldens/setup.sh
+
+goldens:
+	@test -x $(PYTHON) || { echo "run make goldens-setup first" >&2; exit 2; }
+	nice -n 10 $(PYTHON) -I lab/goldens/gen.py
 
 lab-fetch:
 	lab/service/fetch.sh

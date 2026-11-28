@@ -8,5 +8,13 @@ Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES, licensed under the Apache Li
   upstream path and git blob hash; testdata/lab/LICENSE is the upstream license text.
 - lab/service/Dockerfile and lab/service/Dockerfile.dockerignore: derived from upstream's
   service/service-app/Dockerfile and its .dockerignore, with the changes listed at the top of the Dockerfile.
+- testdata/goldens/: written by lab/goldens/gen.py with upstream's own Blueprint functions. ported-cases.json
+  holds the inputs of upstream's tests blueprint/tests/connectors/logs/test_syslog_entries.py and
+  blueprint/tests/connectors/logs/local_file/test_connector.py.
+- pkg/entries, pkg/isotime and pkg/logroot/contexts.go: an independent Go connector that follows the behaviour
+  of upstream's blueprint/src/attribution_blueprint/connectors/logs/ (__init__.py, syslog.py,
+  local_file/__init__.py), orchestrator._build_attributor_info and _service_timezone_name, and the static
+  execution context loader, at the commit above. internal/upstream/upstream.lock lists those files by blob hash.
+- lab/goldens/requirements.txt: exported from upstream's blueprint/uv.lock.
 
 The lab Service image built from these files is for local tests only and is not published.

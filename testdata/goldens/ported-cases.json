@@ -1,0 +1,681 @@
+[
+ {
+  "kind": "syslog_text",
+  "test": "test_supported_timestamp_line_is_dated_from_the_line[iso]",
+  "text": "2026-01-05T11:59:03Z node-a kernel: iso\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "2026-01-05T11:59:03Z node-a kernel: iso",
+    "ts": 1767614343000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_supported_timestamp_line_is_dated_from_the_line[rfc5424]",
+  "text": "<34>1 2026-01-05T11:59:03Z node-a app - - - rfc5424\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "<34>1 2026-01-05T11:59:03Z node-a app - - - rfc5424",
+    "ts": 1767614343000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_supported_timestamp_line_is_dated_from_the_line[rfc3164]",
+  "text": "Jan  5 11:59:03 node-a kernel: rfc3164\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "Jan  5 11:59:03 node-a kernel: rfc3164",
+    "ts": 1767614343000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_supported_timestamp_line_is_dated_from_the_line[dmesg-ctime]",
+  "text": "[Mon Jan  5 11:59:03 2026] nvidia-nvlink: dmesg -T\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "[Mon Jan  5 11:59:03 2026] nvidia-nvlink: dmesg -T",
+    "ts": 1767614343000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_nanosecond_iso_fraction_is_kept_to_the_microsecond",
+  "text": "2026-01-05T11:59:03.123456789Z node-a kernel: nano\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "2026-01-05T11:59:03.123456789Z node-a kernel: nano",
+    "ts": 1767614343123456000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_offsetless_line_is_dated_in_the_execution_context_timezone",
+  "text": "Jan  5 03:30:00 node-a kernel: oom-killer\n",
+  "timezone": "America/Los_Angeles",
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "Jan  5 03:30:00 node-a kernel: oom-killer",
+    "ts": 1767612600000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_yearless_december_line_in_a_january_window_is_dated_to_the_previous_year",
+  "text": "Dec 31 23:59:03 node-a kernel: stale oom\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "Dec 31 23:59:03 node-a kernel: stale oom",
+    "ts": 1767225543000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_yearless_leap_day_line_is_dated_to_the_preceding_leap_year",
+  "text": "Feb 29 12:00:00 node-a kernel: leap day\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2025-03-01T00:00:00+00:00",
+  "entries": [
+   {
+    "body": "Feb 29 12:00:00 node-a kernel: leap day",
+    "ts": 1709208000000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_yearless_line_is_not_dated_past_a_window_end_in_another_year",
+  "text": "Dec 31 23:00:00 node-a kernel: stale oom\n",
+  "timezone": "America/New_York",
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-01T02:00:00+00:00",
+  "entries": [
+   {
+    "body": "Dec 31 23:00:00 node-a kernel: stale oom",
+    "ts": 1735704000000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_lines_without_a_parseable_timestamp_are_dropped_with_one_warning",
+  "text": "[12345.678901] NVRM: Xid 43\nnode-a nvrm\n2026-01-05 node-a kernel: date with no time\n2026-01-05T11:59:03Z node-a kernel: ok\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "2026-01-05T11:59:03Z node-a kernel: ok",
+    "ts": 1767614343000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_known_node_is_declared_on_every_entry_and_omitted_when_unknown[node]",
+  "text": "2026-01-05T11:59:03Z node-a kernel: ok\n",
+  "timezone": null,
+  "node": "node-a",
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "2026-01-05T11:59:03Z node-a kernel: ok",
+    "ts": 1767614343000000000,
+    "resources": [
+     {
+      "kind": "node",
+      "hostname": "node-a"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "syslog_text",
+  "test": "test_known_node_is_declared_on_every_entry_and_omitted_when_unknown[none]",
+  "text": "2026-01-05T11:59:03Z node-a kernel: ok\n",
+  "timezone": null,
+  "node": null,
+  "start_time": "2026-01-05T11:00:00+00:00",
+  "end_time": "2026-01-05T12:00:00+00:00",
+  "entries": [
+   {
+    "body": "2026-01-05T11:59:03Z node-a kernel: ok",
+    "ts": 1767614343000000000
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_reads_existing_file_and_emits_one_observation",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": null,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/12345.log",
+    "content_b64": "bGluZSBvbmUKbGluZSB0d28KbGluZSB0aHJlZQo="
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/12345.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "line one"
+     },
+     {
+      "body": "line two"
+     },
+     {
+      "body": "line three"
+     },
+     {
+      "body": ""
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_max_bytes_reads_tail",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": 100,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/big.log",
+    "content_b64": "SEVBRC1jb250ZW50LXRoYXQtc2hvdWxkLWJlLWRyb3BwZWR4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eFRBSUwtY29udGVudC10aGF0LW11c3Qtc3Vydml2ZQ=="
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/big.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxTAIL-content-that-must-survive"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_max_bytes_smaller_than_file_reads_all",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": 1024,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/small.log",
+    "content_b64": "c2hvcnQgY29udGVudA=="
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/small.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "short content"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_decode_errors_replaced",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": null,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/binary.log",
+    "content_b64": "dmFsaWQg//4gYmluYXJ5IHRyYWlsaW5n"
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/binary.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "valid �� binary trailing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_max_bytes_string_form_reads_tail",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": 100,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/big.log",
+    "content_b64": "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4RklOQUw="
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/big.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxFINAL"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_directory_template_expands_to_all_files",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": null,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/node_0.err",
+    "content_b64": "cmFuazAgZXJyb3I="
+   },
+   {
+    "path": "applog/12345/node_1.err",
+    "content_b64": "cmFuazEgZXJyb3I="
+   },
+   {
+    "path": "applog/12345/node_2.err",
+    "content_b64": "cmFuazIgZXJyb3I="
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/node_0.err",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "rank0 error"
+     }
+    ]
+   },
+   {
+    "path": "applog/12345/node_1.err",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "rank1 error"
+     }
+    ]
+   },
+   {
+    "path": "applog/12345/node_2.err",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "rank2 error"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_syslog_directory_expands_context_node_directories",
+  "source": "syslog",
+  "nodes": [
+   "node-a",
+   "node-b",
+   "node-c"
+  ],
+  "max_bytes": null,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "syslog/12345/node-a/kernel.log",
+    "content_b64": "MjAyNi0wNS0wMVQwMDowMDowM1ogbm9kZS1hIGtlcm5lbApub2RlLWEgbnZybQo="
+   },
+   {
+    "path": "syslog/12345/node-b/messages.log",
+    "content_b64": "TWF5ICAxIDAwOjAwOjA0IG5vZGUtYiBrZXJuZWw6IG9vcHMK"
+   },
+   {
+    "path": "syslog/12345/node-b/undated.log",
+    "content_b64": "bm9kZS1iIGtlcm5lbAo="
+   }
+  ],
+  "observations": [
+   {
+    "path": "syslog/12345/node-a/kernel.log",
+    "context": {
+     "time_interval": {
+      "start": "2026-05-01T00:00:00+00:00",
+      "end": "2026-05-01T01:00:00+00:00"
+     },
+     "source": "syslog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "2026-05-01T00:00:03Z node-a kernel",
+      "ts": 1777593603000000000,
+      "resources": [
+       {
+        "kind": "node",
+        "hostname": "node-a"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "path": "syslog/12345/node-b/messages.log",
+    "context": {
+     "time_interval": {
+      "start": "2026-05-01T00:00:00+00:00",
+      "end": "2026-05-01T01:00:00+00:00"
+     },
+     "source": "syslog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "May  1 00:00:04 node-b kernel: oops",
+      "ts": 1777593604000000000,
+      "resources": [
+       {
+        "kind": "node",
+        "hostname": "node-b"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "path": "syslog/12345/node-b/undated.log",
+    "context": {
+     "time_interval": {
+      "start": "2026-05-01T00:00:00+00:00",
+      "end": "2026-05-01T01:00:00+00:00"
+     },
+     "source": "syslog",
+     "is_prefiltered": false
+    },
+    "entries": []
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "test_syslog_warns_when_no_context_node_directories_exist",
+  "source": "syslog",
+  "nodes": [
+   "node-a",
+   "node-b"
+  ],
+  "max_bytes": null,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [],
+  "observations": []
+ },
+ {
+  "kind": "local_file",
+  "test": "ours_truncated_sequence_is_one_replacement",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": null,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/a.log",
+    "content_b64": "eCDigkEg8J+YIO2ggCDAryBlbmQK"
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/a.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "x �A � ��� �� end"
+     },
+     {
+      "body": ""
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "kind": "local_file",
+  "test": "ours_tail_cut_mid_character",
+  "source": "applog",
+  "nodes": [
+   "node-a"
+  ],
+  "max_bytes": 7,
+  "start_time": "2026-05-01T00:00:00+00:00",
+  "end_time": "2026-05-01T01:00:00+00:00",
+  "files": [
+   {
+    "path": "applog/12345/a.log",
+    "content_b64": "YWLigqzigqzigqw="
+   }
+  ],
+  "observations": [
+   {
+    "path": "applog/12345/a.log",
+    "context": {
+     "time_interval": {
+      "start": null,
+      "end": null
+     },
+     "source": "applog",
+     "is_prefiltered": false
+    },
+    "entries": [
+     {
+      "body": "�€€"
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -272,3 +272,140 @@ passes, also with `core.autocrlf=true` set by the caller. `make lab-corpus` repr
 - `docs/design.md` is untracked and this log cites it by section. Before committing it, remove its process wording
   and machine-specific path. Reconcile `testdata/lab/SOURCES` with the design's `internal/upstream/upstream.lock`
   when that file is added.
+
+## Step 1: Core (2026-11-28)
+
+The Go module's core: settings, the `/v2` Service client and session, the log root reader and the observation
+connector. No MCP tools yet; `cmd/nvidia-attribution-mcp` checks the settings, opens the log root, probes the
+Service when one is set, logs one line on stderr and exits.
+
+### What was built
+
+- `pkg/settings`: the B9 table as amended by section A. Ten variables. `ATTRIBUTION_MCP_ALLOW_DIAGNOSE`,
+  `_EXCERPTS`, `_STATE_DIR` and `_SERVICE_SOCKET` are refused at start with the reason (they are gone in v0.1.0,
+  and a refusal is better than an operator believing excerpts or a ledger are on). Any other unknown
+  `ATTRIBUTION_MCP_*` name is refused too, so a typo cannot leave a limit at its default. The Service URL must be
+  exactly `http://127.0.0.1:<port>` or `http://[::1]:<port>` (1024-65535), no path, no name. Numbers are plain
+  decimals (`+8` and `08` are refused). `SERVICE_UID` needs a URL; the call timeout must be longer than the
+  request timeout, and the file window no larger than the job total. All problems are reported together.
+- `pkg/wire`: the request and reply shapes at openapi 2.0.0. The node-to-ranks map keeps the row's node order
+  on the wire, as a Python dict does (Go would sort map keys).
+- `pkg/svcclient`:
+  - only six method and path pairs, enforced by a `RoundTripper` guard in front of the network that also
+    refuses another host, a user part, an escaped or doubled path, any query but the two attribution queries,
+    and `Authorization`, `Cookie` and `Proxy-Authorization` headers;
+  - `Proxy: nil`, redirects refused (`redirect_refused`), compression off, response headers capped at 64 KiB,
+    connect 3.05 s, each request its own timeout (create, observation, attribution: `REQUEST_TIMEOUT`; healthz,
+    openapi, DELETE: 5 s), a whole-call deadline (`CALL_TIMEOUT`);
+  - body caps: healthz 4 KiB, openapi 1 MiB, create and observation 64 KiB, attribution 16 MiB (then one GET
+    without the graph, flagged `DecisionGraphUnavailable`), error bodies 64 KiB and never shown or logged;
+  - the owner check from health-validation's `owner.go`, widened: every listener that could take a connection
+    to the address (exact, `0.0.0.0`, dual-stack `[::]`, `::ffff:127.0.0.1`) must belong to `SERVICE_UID`. It
+    runs in `DialContext`, so before every connection;
+  - the version check (`info.version` major 2, else `incompatible_version` and nothing posted; skew flagged),
+    cached 60 s;
+  - `Diagnose`: version, create, observations one at a time in order, verdict, then exactly one DELETE on every
+    path once a session exists (a `defer` set right after the create). 409 on create deletes nothing. 409 on an
+    observation is delivered (its `obs_id` kept). 404 stops (`session_lost`); 507 stops sending and still
+    attributes; a request timeout stops sending and still attributes; 400, 422 and 5xx fail that observation
+    only. On cancel, the call deadline or SIGTERM no new POST starts; an in-flight POST may finish within the
+    grace (5 s, or 10 s when the cancel cause is `ErrShutdown`), then the DELETE goes with its own 5 s timeout.
+    A DELETE that times out or fails is `pending`; a 404 is `lost`. A create whose reply never arrived or could
+    not be read is `unknown` (a fifth state, see deviations);
+  - `WithShutdown`: SIGTERM or SIGINT cancels with `ErrShutdown`; the handler is then removed so a second
+    signal ends the process.
+- `pkg/logroot`: one `os.Root`; contexts.json (list or `{"contexts": [...]}`, 16 MiB, not group- or
+  world-writable, not a symlink, reloaded on size, mtime or inode change at most every 10 s, a failed reload
+  keeps the previous index and reports it); the B4 row rules (unknown keys, patterns, spans, `kai` and every
+  scheduler but slurm/kueue/static/empty refused, duplicate ids refuse every copy, derived `UTC`/`Etc/GMT±N`
+  timezones); the inventory (stat and readdir only) with the 64-files-per-directory, window and job caps; the
+  hash pass; and the send-time re-read that refuses a changed file. Every skip is counted by kind and becomes a
+  `{resource, kind}` warning (bounded at 256, counts stay exact): symlink, not_regular (FIFO, socket, device,
+  subdirectory), bad_name, compressed, too_many_files, empty, job_cap, read_error, files_changed,
+  writable_dir. Missing applog, syslog and node directories are counted.
+- `pkg/isotime` and `pkg/entries`: this server's own connector (section A). RFC 3339, RFC 5424, `dmesg -T`
+  and RFC 3164 in ASCII; everything else is counted `undated`. Python-compatible UTF-8 replacement (one
+  U+FFFD per maximal invalid subpart), Python's `fold=0` for offsetless times in a DST gap or overlap, the
+  Blueprint's year inference for RFC 3164, `_unix_ns`, `isoformat`, and `_build_attributor_info` with the
+  listed differences. Entry cap 1,000,000 (last kept), encoded cap 48 MiB (`too_large_encoded`).
+- `lab/goldens/`: `setup.sh` (uv-managed CPython 3.12.16 in `lab/.venv`, `--require-hashes`), `requirements.txt`
+  (exported from upstream's `blueprint/uv.lock`), and `gen.py`, which writes `testdata/goldens/` with the pinned
+  Blueprint's own functions: 118 corpus rows, 118 create bodies, all 326 corpus observations, and 22 cases from
+  upstream's own tests (12 from `test_syslog_entries.py`, 8 from `local_file/test_connector.py`) plus 2 decoding
+  cases of ours. It refuses to run unless the tree's blobs match `internal/upstream/upstream.lock`.
+- `tests/lab` (`make lab-core`, build tag `lab`): the core packages against the running lab Service.
+
+### Facts found, failures and dead ends
+
+- **`os.Root` follows a final symlink even with `O_NOFOLLOW`** (Go 1.27.4, probed in a scratch program: a
+  symlinked file and a symlinked directory both opened). So `O_NOFOLLOW` alone proves nothing here; the control
+  is the Lstat first and the fstat after open, which must show the same device and inode
+  (`TestSwapAfterLstatIsRefused` swaps a file for a symlink to a same-sized file and is refused). The top
+  `applog/` and `syslog/` directories are Lstat-ed too, since `os.Root` would follow them inside the root.
+  `O_NONBLOCK` does pass through: a FIFO opens at once and is refused by fstat (`TestFIFODoesNotHang`).
+- **net/http replays a GET on a reused connection that broke.** The first failure-injection run showed two
+  attribution GETs after a hang-up on the first. With keep-alives on, a DELETE would not be replayed but a GET
+  would, and the request reached the Service both times. Fixed with `DisableKeepAlives: true`: one connection
+  per request, so the owner check also runs before every request. `TestNoRequestIsSentTwice` fails with
+  keep-alives on (checked: `expected: 1, actual: 2`).
+- **409 bodies were dropped.** The first `do()` kept only 2xx bodies, so a duplicate observation's `obs_id` was
+  lost. Non-2xx bodies are now read up to 64 KiB and used only to decode the 409 shapes.
+- **Hanging fake handlers held `httptest.Server.Close` for 5 s each.** The server only sees a closed connection
+  after the request body is read; the fake now drains the body before waiting.
+- **The build machine's umask is 002**, so `t.TempDir()` is group-writable and `logroot.Open` refuses it, as it
+  should. Tests chmod their roots to 0755. Operators will hit the same refusal with a group-writable root.
+- **Upstream's two manifests disagree at the pin on workload-0100:** `representative-jobs.json` says
+  `Fail InfraHW`, `sample-jobs.json` says `Fail InfraSW`. The lab Service answers `Fail InfraSW` with root
+  `System is powering down` for our observations, which the goldens show are entry-for-entry the Blueprint's. The
+  lab check reads its expectations from `sample-jobs.json`. Recorded as a candidate upstream finding only;
+  nothing is filed (decision 7).
+- **Upstream sends `is_prefiltered: false`** in every observation context (the generated client fills the
+  default). This server omits it; the Service default is false.
+- golangci-lint flagged one test condition (De Morgan); the condition was also wrong (a create that answers
+  200 with garbage is an error) and was removed.
+- Python checks done in the lab venv while writing the Go tables: `fromisoformat` accepts `.Z` (empty
+  fraction), `,5`, `+05`, `+05:30:15`, week dates and a naive time, rejects `z`, `+24:00`, second 60, hour 24 and
+  year 0; `fold=0` gives 07:30Z for 02:30 on 2026-03-08 in New York and 05:30Z for 01:30 on 2026-11-01.
+
+### Deviations from the design, with reasons
+
+- **Strict RFC 3339 for syslog ISO times.** Section A says RFC 3339; B5 says `fromisoformat` semantics. Section A
+  wins: week dates, a comma fraction, an empty fraction, `+HH` and `+HHMM` offsets and naive ISO times are
+  `undated` here, dated upstream. The corpus has none (all 623 syslog lines are `YYYY-MM-DDTHH:MM:SS+00:00`).
+- **Line splitting on `\n`, `\r\n` and `\r` only** (Python's `splitlines` also splits on `\v \f \x1c-\x1e \x85
+  U+2028 U+2029`), and tokens split on ASCII space, tab, VT and FF only. A tenant-written U+2028 cannot start a
+  new "line" here. Section A dropped the Python-quirk hostile inputs, so they are not in the goldens.
+- **ASCII digits only** in every timestamp form; upstream's `\d` and `isdigit()` take any `Nd` digit.
+- **A fifth session state, `unknown`:** a create whose reply timed out, was cut off or could not be read may
+  have opened a session whose ID never arrived. Nothing can be deleted; the Service expires it. The design's
+  four states could not say this honestly.
+- **Instants outside the int64 nanosecond range** (before 1678, after 2261) are undated; Python has no limit.
+- **The attribution reply is checked for `model_type: AttributionResponseV2`** in the client (else
+  `bad_response`). The strict decode stays for `pkg/verdict`.
+- **The Blueprint and its client are imported from the verified tree** (`lab/service/.work/src`) in `gen.py`
+  instead of being installed into the venv: installing needs the hatchling build backend from the network,
+  unpinned. The runtime dependencies are installed with hashes.
+- **Goldens cover the corpus, upstream's ported tests and two decoding cases of ours.** Upstream's
+  `test_default_cap_full_read_when_below_cap` (2 GiB default cap), the path-template tests and the mocked
+  permission test do not apply to a connector without templates and were not ported.
+- **The create body golden stores the nodes object as count plus SHA-256** of its exact compact JSON in
+  Python's order (37,006 nodes would be about 2 MB). The Go test hashes its own bytes the same way, so order,
+  lowercasing and ranks are compared exactly.
+- **No device-file fixture:** creating a device node needs `CAP_MKNOD`. Devices take the same path as the
+  FIFO and socket fixtures (readdir type, then fstat).
+
+### Tests run (all on the build machine, `nice -n 10`, `-p 2`)
+
+- `make lint`: gofmt clean, `go vet` clean, golangci-lint `0 issues`.
+- `make test`: all packages pass (`pkg/svcclient` about 6 s, the rest under 1.1 s). `-count=3` on
+  `pkg/svcclient` and `pkg/logroot` also passed (timing-sensitive tests).
+- Fault injection on the parity tests, one change at a time and reverted: dropping applog's final empty entry,
+  shifting ranks by one, and per-byte UTF-8 replacement each fail them.
+- `make goldens` twice: identical output (`sha256sum` diff empty); `upstream.lock: 11 files match`.
+- `make lab-up`, `make lab-core`, `make lab-down`: workload-0001, 0004, 0010 and 0100 through the real Service:
+  every observation 201, no entry dropped by the Service, session deleted, outcomes and root symptoms equal to
+  `sample-jobs.json`.
+- The binary against the lab Service: `SERVICE_UID=0` (Docker's proxy owns the published port) passes the owner
+  check and reports version 2.0.0; `SERVICE_UID=10001` gives `wrong_owner` and sends nothing;
+  `http://localhost:18000` is refused at start.
+- Not run: the race detector (the build machine's 47-bit address space cannot run it).
