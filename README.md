@@ -203,8 +203,8 @@ Nothing is retried.
   failure. The only Pass and cancelled jobs the real Service has seen are generated ones (two Pass, one
   cancel). Real scale, real hardware and real tenant logs are not tested.
 - **Any Service version but 2.0.0**, and the 2.1.0 features (health_check, `.jsonl`).
-- **CI itself.** The workflows pass `actionlint`, and every job's commands ran on the build machine, but no
-  workflow has run on GitHub yet: there is no remote.
+- **CI itself.** The workflows pass `actionlint`, and each job's make targets have run on the build machine,
+  but no workflow has run on GitHub yet: there is no remote.
 - **amd64.** Everything ran on the build machine (linux/arm64). CI runs the real-Service e2e and the image
   e2e on amd64; the linux/amd64 binary and image are built there, not run here.
 - **The published image and release binaries:** nothing is published yet.

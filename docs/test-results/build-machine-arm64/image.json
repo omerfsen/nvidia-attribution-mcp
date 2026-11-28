@@ -1,0 +1,277 @@
+{
+  "case": "image",
+  "claim": "The server's image started by deploy/mcp.sh (the permission manifest, run as written) in the network namespace of a Service started by deploy/service.sh (--network=none): the run identity as docker records it, the owner check passing for the Service's uid, five representative corpus jobs against upstream's expected outcomes, SIGTERM while the Service ingests (the in-flight POST finishes, then one DELETE), and every session gone at the end.",
+  "lab_image": {
+    "id": "sha256:818e6ba41f58cf576fa6d0925618b3ccb118a5564fd2388f0457797f97223fd4",
+    "name": "nvidia-attribution-mcp-lab/service:2.0.0",
+    "note": "built locally from the SHA-verified upstream tree by lab/service/build.sh; never published"
+  },
+  "machine": "build-machine-arm64",
+  "manifest": [
+    "deploy/service.sh",
+    "deploy/mcp.sh"
+  ],
+  "recorded": "2026-11-28T23:15:40Z",
+  "representative_jobs": {
+    "workload-0001": {
+      "attribution_outcome": "Fail InfraHW",
+      "caveats": [],
+      "duration_ms": 483,
+      "evidence_basis": "host_logs",
+      "evidence_status": "complete",
+      "expected_outcome": "Fail InfraHW",
+      "expected_root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "responsible_nodes": [
+        "node-0001"
+      ],
+      "root_symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+      "session": "deleted",
+      "sub_domain": "hardware",
+      "terminal_state": "fail"
+    },
+    "workload-0004": {
+      "attribution_outcome": "Fail InfraHW",
+      "caveats": [],
+      "duration_ms": 118,
+      "evidence_basis": "host_logs",
+      "evidence_status": "complete",
+      "expected_outcome": "Fail InfraHW",
+      "expected_root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "responsible_nodes": [
+        "node-0004"
+      ],
+      "root_symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+      "session": "deleted",
+      "sub_domain": "hardware",
+      "terminal_state": "fail"
+    },
+    "workload-0069": {
+      "attribution_outcome": "Fail InfraHW",
+      "caveats": [],
+      "duration_ms": 244,
+      "evidence_basis": "workload_logs_only",
+      "evidence_status": "complete",
+      "expected_outcome": "Fail InfraHW",
+      "expected_root_symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+      "log_text_node_hints": [],
+      "node_pairs": [
+        {
+          "src_node": "node-0069",
+          "dst_node": "node-0069-peer-0001"
+        },
+        {
+          "src_node": "node-0069-peer-0001",
+          "dst_node": "node-0069-peer-0002"
+        }
+      ],
+      "responsible_nodes": [],
+      "root_symptom": "Call to ibv_modify_qp failed: eno 110 timeout",
+      "session": "deleted",
+      "sub_domain": "hardware",
+      "terminal_state": "fail"
+    },
+    "workload-0079": {
+      "attribution_outcome": "Fail InfraHW",
+      "caveats": [
+        "catalog_entry_missing"
+      ],
+      "duration_ms": 150,
+      "evidence_basis": "workload_logs_only",
+      "evidence_status": "complete",
+      "expected_outcome": "Fail InfraHW",
+      "expected_root_symptom": "local catastrophic error",
+      "log_text_node_hints": [
+        "node-0079"
+      ],
+      "node_pairs": [],
+      "responsible_nodes": [],
+      "root_symptom": "local catastrophic error",
+      "session": "deleted",
+      "sub_domain": "hardware",
+      "terminal_state": "fail"
+    },
+    "workload-0101": {
+      "attribution_outcome": "Fail InfraSW",
+      "caveats": [],
+      "duration_ms": 114,
+      "evidence_basis": "host_logs",
+      "evidence_status": "complete",
+      "expected_outcome": "Fail InfraSW",
+      "expected_root_symptom": "Node failure reported by slurm",
+      "log_text_node_hints": [],
+      "node_pairs": [],
+      "responsible_nodes": [
+        "node-0101"
+      ],
+      "root_symptom": "Node failure reported by slurm",
+      "session": "deleted",
+      "sub_domain": "system_software",
+      "terminal_state": "fail"
+    }
+  },
+  "run_identity": {
+    "as_root_refused": true,
+    "server_container": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "env_names": [
+        "ATTRIBUTION_MCP_SERVICE_URL",
+        "ATTRIBUTION_MCP_SERVICE_UID",
+        "ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS",
+        "PATH",
+        "SSL_CERT_FILE",
+        "ATTRIBUTION_MCP_LOG_ROOT"
+      ],
+      "memory_bytes": 402653184,
+      "mounts": [
+        {
+          "destination": "/logs",
+          "read_write": false,
+          "type": "bind"
+        }
+      ],
+      "nano_cpus": 1000000000,
+      "network": "container:\u003cthe Service's container\u003e",
+      "pids_limit": 64,
+      "read_only_root": true,
+      "registry_label": "io.github.omerfsen/nvidia-attribution-mcp",
+      "security_opt": [
+        "no-new-privileges"
+      ],
+      "user": "65532:65532"
+    },
+    "service_container": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "interfaces_in_the_shared_namespace": [
+        "lo"
+      ],
+      "network": "none",
+      "read_only_root": true,
+      "user": "10001:10001"
+    },
+    "status": {
+      "arguments": {},
+      "duration_ms": 150,
+      "is_error": false,
+      "result": {
+        "cache": {
+          "budget_bytes": 67108864,
+          "bytes": 0,
+          "entries": 0,
+          "ttl_seconds": 1800
+        },
+        "diagnose": {
+          "available": true,
+          "available_in_seconds": 0,
+          "interval_seconds": 1,
+          "running": false
+        },
+        "limits": {
+          "call_burst": 20,
+          "call_timeout_seconds": 300,
+          "calls_per_second": 10,
+          "max_file_bytes": 8388608,
+          "max_job_bytes": 67108864,
+          "max_result_bytes": 65536,
+          "request_timeout_seconds": 60
+        },
+        "log_root": {
+          "reload_failed": false,
+          "skipped_rows": [],
+          "valid_jobs": 118,
+          "writable_warning": false
+        },
+        "server": {
+          "name": "nvidia-attribution",
+          "service_api": "2.0.0",
+          "upstream_commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+          "upstream_tags": [
+            "service-app-v2.0.0",
+            "blueprint-v0.1.0",
+            "attribution-lib-v0.5.0"
+          ],
+          "version": "0.0.0"
+        },
+        "service": {
+          "address": "127.0.0.1:8000",
+          "compatible": true,
+          "configured": true,
+          "error_kind": "",
+          "healthy": true,
+          "next_step": "",
+          "owner_check": "passed",
+          "reachable": true,
+          "transport": "tcp",
+          "version": "2.0.0",
+          "version_skew": false
+        }
+      },
+      "tool": "attribution_service_status"
+    }
+  },
+  "server_image": {
+    "architecture": "arm64",
+    "id": "sha256:62f3b566dac3067730bf8e005619340b6a761dbc804bf4afca67c6a214e0a0df",
+    "label": "io.github.omerfsen/nvidia-attribution-mcp",
+    "name": "nvidia-attribution-mcp:local",
+    "size_bytes": "20330511"
+  },
+  "service_counters": {
+    "attributions": 5,
+    "creates": 6,
+    "deletes": 6,
+    "final_delete_statuses": [
+      "404",
+      "404",
+      "404",
+      "404",
+      "404",
+      "404"
+    ],
+    "observations": 12
+  },
+  "sigterm_while_busy": {
+    "audit": {
+      "bytes_sent": 17975915,
+      "duration_ms": 5951,
+      "kind": "cancelled",
+      "observations_failed": 0,
+      "observations_sent": 2,
+      "outcome": "failed",
+      "session": "deleted"
+    },
+    "call_result": {
+      "is_error": true,
+      "message": "calling \"tools/call\": EOF"
+    },
+    "exit_after_signal_ms": 5567,
+    "exit_code": 0,
+    "job": {
+      "nodes": 6,
+      "syslog_bytes_per_node": 8388608
+    },
+    "second_call": {
+      "is_error": true,
+      "message": "busy: a diagnosis is already running and this server does not queue them; call again when it ends (attribution_service_status shows running)"
+    },
+    "server_debug_log": {
+      "delete_after_in_flight_observation_ms": 6,
+      "delete_seconds": 0.006,
+      "delete_status": 204,
+      "in_flight_observation_after_signal_ms": 5293,
+      "observation_statuses": [
+        201,
+        201
+      ]
+    },
+    "signal_after_first_observation_ms": 552
+  },
+  "source_commit": "a92285f"
+}

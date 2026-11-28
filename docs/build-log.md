@@ -1153,3 +1153,126 @@ under test is commit `dd92161`.
 - `go vet -tags e2e` and `-tags evals`, gofmt, `golangci-lint run --build-tags e2e,evals ./tests/...`:
   `0 issues`. No package outside `tests/` changed.
 - A hand grep of the result files for the host name, the user name, the home path and `/tmp/`: none.
+
+## Step 5: Package (2026-11-28)
+
+The image, the permission manifest, the image e2e, CI and the doc set. No server code changed; the image is
+built from commit `a92285f`.
+
+### What was built
+
+- **`Dockerfile`:** the sibling's shape. Builder `golang:1.27.4-trixie@sha256:43098554...`, runtime
+  `gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87...`, the same digests as the health-validation
+  sibling; `docker buildx imagetools inspect` showed both are multi-arch indexes (amd64 and arm64 among
+  them) and that the tags still resolve to them. The builder runs on `$BUILDPLATFORM` and cross-compiles
+  with `TARGETOS`/`TARGETARCH`, so the multi-platform release build never runs Go under QEMU. `CGO_ENABLED=0`,
+  `-trimpath`, `GOTOOLCHAIN=local`, `-mod=readonly`, the version from `version.txt`. `USER 65532:65532`,
+  `ENV ATTRIBUTION_MCP_LOG_ROOT=/logs`, label `io.modelcontextprotocol.server.name=io.github.omerfsen/nvidia-attribution-mcp`.
+  `.dockerignore` lets in only `go.mod`, `go.sum`, `version.txt`, `cmd/` and `pkg/`, without tests or
+  testdata. Cold build on the build machine: 7 s module download and 27 s compile after the base pulls;
+  image `sha256:62f3b566...` (manifest digest, `--provenance=false` as for the lab image), 20.3 MB. A cached
+  rebuild after the commit gave the same ID.
+- **The permission manifest, as two run scripts** (`deploy/`), not a compose file:
+  - `deploy/mcp.sh` is the server's one run line: `docker run --rm -i --network=container:<Service>
+    --user=65532:65532 --read-only=true --cap-drop=ALL --security-opt=no-new-privileges --memory=384m --cpus=1
+    --pids-limit=64 --mount=type=bind,src=<log root>,dst=/logs,readonly`, the Service URL
+    `http://127.0.0.1:8000` and uid 10001 fixed, and only the server's seven limit settings passed through
+    when set. It lists the six method and path pairs as `# route:` lines. It `exec`s the docker client, so a
+    signal to the script reaches the server. Parameters: `ATTRIBUTION_DEPLOY_LOG_ROOT` (absolute, no comma),
+    `ATTRIBUTION_DEPLOY_SERVICE_CONTAINER`, `ATTRIBUTION_DEPLOY_IMAGE`.
+  - `deploy/service.sh` runs the Service as topology B: `--network=none`, uid 10001, read-only, 64 MiB
+    `/tmp`, no capabilities, 2 GiB without swap, two CPUs, 256 processes, uvicorn on 127.0.0.1:8000 with one
+    worker, `--pull=never` (the Service image is never pulled or published). It waits for healthz with the
+    Service's own Python through `docker exec`, since nothing outside can reach it. `stop` removes it.
+  - Tried by hand first: `attribution_service_status` through the manifest answered `owner_check: passed`,
+    reachable, 2.0.0. The first try piped one request and closed stdin at once, and got no reply: stdin EOF
+    is a shutdown, which cancels the call. Keeping stdin open 4 s gave the reply. Not a bug.
+- **Unit tests against the packaging files** (`pkg/server/packaging_test.go`): `server.json` names exactly
+  `settings.Names()` and its image tag is its version; its `runtimeArguments` are the manifest's flags in the
+  same order (the script's `$service` and `$root` written as `{service_container}` and `{log_root}`), its
+  defaults are the manifest's fixed settings, and the manifest's default image is the `server.json`
+  release; the pass-through list is every setting but the three the manifest fixes; the Service's uid and
+  address in the two scripts agree; the `# route:` lines equal `svcclient.Routes()`; the Dockerfile's label
+  matches, every `FROM` is pinned by digest, `USER 65532:65532`; the README names every tool, every setting
+  and the credential claim.
+- **The image e2e** (`tests/e2e/image_test.go`, tags `e2e image`, `make e2e-image`): runs
+  `deploy/service.sh` and `deploy/mcp.sh` themselves (only `PATH`, `HOME`, the docker variables and the
+  deploy and server settings reach them). Checks the run identity from `docker inspect` of the running
+  container (found by the Registry label), the namespace's interfaces, the owner check, a root refusal,
+  five representative corpus jobs against the manifest, SIGTERM while the Service ingests an 8 MiB
+  observation (the binary e2e's assertions, with the first landed observation read from the server's `-d`
+  lines because the Service has no reachable port), and the Service's counters and final DELETEs read from
+  inside its namespace. Results in `docs/test-results/build-machine-arm64/image.json`, with the source commit.
+- **Makefile:** `wire`, `image`, `e2e-image`, `test-race-amd64` (the sibling's emulated amd64 run, with
+  `--network=none`), `scan` (with an empty log root under `bin/` for mcp-scanner).
+- **CI**, vendored from the sibling's `dev/osen/cicd-v0.15.1` with `git show` (its worktree was not touched):
+  the ten files in `.github/cicd/SOURCE` copied byte for byte (`sha256sum -c` against SOURCE: all OK, the
+  four helper scripts kept at mode 755), `release-please-config.json` and the manifest with the package name
+  changed. `.github/cicd/config` written for this repo: go-binaries `linux/amd64 linux/arm64` only, docker
+  `DOCKER_PLATFORMS=linux/amd64,linux/arm64`, and the kill switches `CI_ENABLED` and `E2E_SERVICE_ENABLED`.
+  Our own `ci.yml`: `switch` (settings from the base commit; for a PR, the changed files decide `e2e` and
+  `deps`, and any doubt runs both), `lint` (make lint, the tagged test packages, shellcheck), `unit`
+  (`lab-fetch`, `make test`, `lab-corpus-verify`), `generated` (`make docs scenarios`, then `git diff
+  --exit-code`), `deps` (tools.json drift and `make wire`, on PRs touching `go.mod` or `go.sum`),
+  `e2e-service` (`lab-build`, `lab-up`, `e2e`, `evals`, `lab-down`, `e2e-image`, results uploaded; on push to
+  main, nightly at 03:17 UTC, by hand, and on PRs touching `pkg/logroot`, `pkg/entries`, `pkg/svcclient`,
+  `pkg/verdict`, `internal/upstream`, `lab/service`, `tests/e2e`, `tests/evals`, `deploy/`, the Dockerfile
+  or `docs/evals`), `govulncheck`.
+- **Docs:** README (standards table, install, the Service beside it, settings, What is not tested, scans),
+  `AGENTS.md` and `CLAUDE.md` (`@AGENTS.md`), `SECURITY.md`, `docs/security.md` (each control with its test,
+  every test name checked against `grep ^func Test`), `docs/mcp-standards.md`, `server.json` and its tests,
+  `glama.json`, `skills/nvidia-attribution/SKILL.md`. `LICENSE` (Apache-2.0) and `NOTICE` were already there.
+
+### Facts found, failures and dead ends
+
+- **SIGTERM through the image works.** The sibling skipped this test ("signals go to the docker client").
+  With `exec docker run -i`, the docker client's default signal proxy passes SIGTERM to the server, which is
+  PID 1 in the container and handles it itself; the client then exits with the server's status (0) after
+  `--rm` has removed the container. The grace held: the in-flight POST answered 201 5.3 s after the signal.
+- **The Service runs with `--network=none`** and binds 127.0.0.1:8000 on the loopback that namespace still
+  has. The server's container sees the Service's socket owned by 10001 in `/proc/net/tcp`, so the owner
+  check passes, unlike the published lab port, which `docker-proxy` (uid 0) holds (step 4).
+- **The two mutants fail the image e2e**, each run once from a scratch copy of the script restored after:
+  without `--read-only=true` (`ReadonlyRootfs` false), and with `ATTRIBUTION_MCP_SERVICE_UID=0`
+  (`owner_check: failed`, unreachable, no version).
+- **`mcp-publisher validate`** (1.8.5) and `check-jsonschema` against the 2025-12-11 schema: `server.json`
+  valid, including `runtimeArguments` with `variables`. `glama.json` valid against Glama's schema.
+- **Failures on the way:** the first packaging test compared map keys in the wrong order (fixed); the
+  README test failed until the README existed; `make lint` failed once on gofmt alignment in the new e2e
+  file. A Makefile edit through a Python heredoc was stopped by a shell safety check (it could not read the
+  `$$` in the recipe); the edit was made with the editor instead, and nothing was run.
+- **shellcheck** 0.11.0 on every script: clean with `-x` (without it, SC1091 notes on `pin.env`), so CI runs
+  it with `-x`. **actionlint** 1.7.7 on all seven workflows: clean (it takes `-no-color`, not `-color=never`).
+- The upstream clone was read only through `lab-fetch` (`git archive`); its HEAD (`23955fee`) and `.git`
+  mtime (22:34, from another session) did not change during this step.
+
+### Deviations from the design, with reasons
+
+- **Run scripts, not `deploy/compose.yaml`** (the design allows either). A client starts the server as a
+  command over stdio; a script that `exec`s `docker run -i` is that command, and it matches `server.json`
+  flag for flag, which a test checks.
+- **`--mount ...,readonly` instead of `-v ...:ro`.** The same read-only bind, but a missing log root fails
+  instead of Docker creating it as root.
+- **The Service in the image e2e is started by `deploy/service.sh`** (topology B, `--network=none`), not by
+  `make lab-up`, which publishes a port for the binary e2e. So the image e2e reads the Service's counters
+  through `docker exec`.
+- **The image e2e covers five representative jobs**, the ones the binary e2e saves in full, not the corpus.
+- **CI's real-Service path filter is wider than decision 6's list**: also `internal/upstream`, `lab/service`
+  (the pin and the Service build), the e2e and eval suites, `deploy/` and the Dockerfile, so a PR that
+  changes what the e2e runs also runs it.
+- **`DOCKER_PATHS_IGNORE` adds `testdata/*` and `deploy/*`** to the design's list: neither is in the image.
+- **`server.json` and `deploy/mcp.sh` name `0.1.0`**, the first planned release, which does not exist yet;
+  until then the README says to build `nvidia-attribution-mcp:local`.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`)
+
+- `make lint`: gofmt, `go vet`, golangci-lint `0 issues`; golangci-lint `--build-tags e2e,evals,lab,image
+  ./tests/...`: `0 issues`.
+- `ATTRIBUTION_CLONE=<clone> make lab-fetch` (1209 files re-hashed), `make test`: every package passes.
+- `make docs scenarios`: no file changed. `make lab-corpus-verify`: 452 files match.
+- `make wire` with nothing on port 18000: passes, nothing written.
+- `make e2e-image`: passes twice (23.6 s, then 24.3 s on the committed tree, which wrote `image.json`).
+- mcp-scanner (YARA and schema, offline): 7 tools, all safe. govulncheck v1.9.0: no vulnerabilities found.
+- Not run: `make e2e` and `make evals` (no server code changed since step 4b), OSV and Trivy (not installed
+  here), `make test-race-amd64` (a long emulated run on a shared machine), CI on GitHub (no remote), the
+  amd64 image, a multi-platform build, any publish.

@@ -2,7 +2,8 @@
 
 Written by `make e2e` and `make evals`: the built server binary, spoken to over MCP on stdio as a client
 would, against the real lab Service. Real output from one run on 2026-11-28; the binary is commit `dd92161`
-(`summary.json`). Each file's `machine` field is the run's `RESULTS_LABEL`.
+(`summary.json`). `image.json` is written by `make e2e-image`, from the image built at commit `a92285f`. Each
+file's `machine` field is the run's `RESULTS_LABEL`.
 
 | | |
 |---|---|
@@ -91,6 +92,22 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
   schema and a title; bad input is `isError`; an unknown tool is -32602; an undeclared method -32601; a
   non-JSON line -32700 and the session goes on; null arguments are taken as none; the process exits on stdin
   close.
+- **The image through the permission manifest** (`image.json`, `make e2e-image`): `deploy/service.sh` started
+  a Service container with `--network=none` (uid 10001, read-only, no capabilities, uvicorn on 127.0.0.1:8000
+  inside its own namespace), and `deploy/mcp.sh`, run as written, started the server's image
+  (`sha256:62f3b566...`, linux/arm64, 20.3 MB) in that namespace. Read back from `docker inspect` of the
+  running container: uid 65532, read-only root, `CapDrop: [ALL]`, `no-new-privileges`, 384 MiB, one CPU, 64
+  processes, no devices, one bind mount (`/logs`, read-only), `NetworkMode: container:<the Service>`, only
+  the image's three variables (`PATH`, `SSL_CERT_FILE`, `ATTRIBUTION_MCP_LOG_ROOT`) and the three the run set in the environment, and the Registry label. The shared namespace has `lo`
+  and no other interface. The owner check `passed` for uid 10001; the image refused to run as root. Five
+  representative corpus jobs (0001, 0004, 0069, 0079, 0101) gave upstream's expected outcome and root
+  symptom, evidence `complete`, the session deleted, and the manifest's responsible nodes (0079's only in
+  `log_text_node_hints`; 0069's node pairs equal the manifest's). SIGTERM to the manifest's process (the
+  docker client, which passes it on) 0.55 s after the first 8 MiB observation landed: the in-flight
+  observation answered 201 5.3 s after the signal, `observations_failed` 0, one DELETE after it answered 204
+  in 6 ms, the process exited 0 after 5.6 s, and the container was gone. The Service's counters, read from
+  inside its namespace: 6 creates and 6 deletes, and a final DELETE of each audited ID answered 404. Two
+  mutants of `deploy/mcp.sh` (no `--read-only`; the Service uid set to 0) each fail the test.
 - **Evals** (`evals.json`): the 10 answers in `docs/evals/evals.xml`, each worked out with the tools through
   the binary against the real Service.
 
@@ -99,9 +116,9 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
 - **The corpus is synthetic, and every job in it fails.** There is no Pass, no cancelled job and no
   health_check in it, and its logs are a few lines per file; the five generated jobs above are the only Pass
   and cancel the real Service has seen. Real logs, real scale and real hardware are not tested.
-- **The owner check through the server's own image.** The check against uid 10001 above runs the binary in
-  a container of the lab image; the server's image (topology B) does not exist yet.
-- **The image** (L4), the permission manifest (`deploy/compose.yaml`) and CI were not run: none exists yet.
+- **CI.** The workflows exist and pass `actionlint`, but have not run on GitHub: there is no remote.
+- **The image on amd64, and the published image.** Only the arm64 image built here ran; nothing is
+  published.
 - **Upstream's responsible-node method over raw replies.** This server never returns a node outside the job,
   so the comparison above is the union of its two fields. Upstream's own method would store `127.0.0.1` for
   0073 and 0074; upstream's script does not assert those jobs.
@@ -128,7 +145,9 @@ would, against the real lab Service. Real output from one run on 2026-11-28; the
 | `sigterm-while-busy.json`, `never-answering.json`, `owner-check.json`, `owner-check-service-socket.json`, `service-stopped.json`, `diagnose-tools-gate.json`, `interval-cache-chain.json` | the failure paths, the owner check and the interval |
 | `generated-jobs.json` | the generated jobs the corpus lacks |
 | `wire.json` | the raw protocol checks |
+| `image.json` | the image through `deploy/service.sh` and `deploy/mcp.sh`: run identity, five jobs, SIGTERM, the counters |
 | `evals.json` | the eval answers as the tools gave them |
 
-Rerun: `make lab-up`, `make e2e`, `make evals`, `make lab-down` (about 2.6 minutes on this machine, most of it
+Rerun: `make lab-up`, `make e2e`, `make evals`, `make lab-down`, then `make e2e-image` (24 s; it starts its
+own Service) (about 2.6 minutes on this machine, most of it
 the one-second interval between the 118 diagnoses; each diagnosis took 150 ms at the median, 213 ms at most).
