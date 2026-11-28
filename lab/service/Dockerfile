@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
 # Lab build of the upstream Attribution Service, for local tests only. It is never published.
 #
 # Derived from upstream's service/service-app/Dockerfile at the pin (Apache-2.0, NVIDIA). Differences:

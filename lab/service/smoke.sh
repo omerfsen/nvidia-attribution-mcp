@@ -89,7 +89,9 @@ root=$(jq -r '.verdict.root_symptom.symptom // .verdict.root_symptom // empty | 
 in_ctx=$(jq --argjson id "$obs_id" '[.observation_context[]? | tostring] | index($id | tostring) != null' "$tmp/out")
 [ "$model" = AttributionResponseV2 ] || fail "model_type is $model"
 [ "$in_ctx" = true ] || fail "observation $obs_id not in observation_context"
-ok "GET attribution 200 $model, outcome \"$outcome\", observation in observation_context"
+[ "$outcome" = "Fail InfraHW" ] || fail "attribution_outcome is \"$outcome\", want \"Fail InfraHW\" for the XID 79 line"
+[ "$root" = XID-79-GPU_HAS_FALLEN_OFF_THE_BUS ] || fail "root symptom is \"$root\", want XID-79-GPU_HAS_FALLEN_OFF_THE_BUS"
+ok "GET attribution 200 $model, outcome \"$outcome\", root $root, observation in observation_context"
 echo "smoke: root_symptom: $(jq -c '.verdict.root_symptom' "$tmp/out" | head -c 400)"
 
 req DELETE "/v2/attributor/$att"
@@ -101,37 +103,58 @@ req DELETE "/v2/attributor/$gone"
 [ "$code" = 404 ] || fail "second delete answered $code, want 404"
 ok "second DELETE 404"
 
-# The run identity, seen from inside and from the engine.
-uid=$(docker exec "$LAB_CONTAINER" id -u)
+# The run identity, seen from inside and from the engine. Each check below was shown to fail once with
+# its run-line flag removed (docs/build-log.md), so it can tell the flag is missing.
+in_c() { docker exec "$LAB_CONTAINER" "$@"; }
+uid=$(in_c id -u)
 [ "$uid" = "$LAB_UID" ] || fail "container uid is $uid"
-docker exec "$LAB_CONTAINER" sh -c 'touch /app/x' 2>/dev/null && fail "/app is writable"
-egress=$(docker exec "$LAB_CONTAINER" /app/.venv/bin/python -c '
+# --read-only: the root mount must carry ro, and /var/tmp (1777 in the image, so writable by any uid on a
+# writable root) must refuse a file. /app alone proves nothing: it is root-owned 0755.
+root_opts=$(in_c cat /proc/mounts | awk '$2 == "/" { o = $4 } END { print o }')
+[[ ",$root_opts," == *,ro,* ]] || fail "root mount is mounted ${root_opts%%,*}, want ro"
+in_c sh -c 'echo x >/var/tmp/.lab-smoke-probe' 2>/dev/null && fail "/var/tmp is writable: the root is not read-only"
+egress=$(in_c /app/.venv/bin/python -c '
 import socket
 try:
     socket.create_connection(("1.1.1.1", 443), timeout=3); print("open")
 except OSError as e:
     print("blocked")')
 [ "$egress" = blocked ] || fail "the container reached 1.1.1.1:443"
-dns=$(docker exec "$LAB_CONTAINER" /app/.venv/bin/python -c '
+dns=$(in_c /app/.venv/bin/python -c '
 import socket
 try:
     socket.getaddrinfo("example.com", 443); print("resolved")
 except OSError:
     print("blocked")')
 [ "$dns" = blocked ] || fail "the container resolved example.com"
-workers=$(docker top "$LAB_CONTAINER" -eo pid,args | grep -c 'uvicorn app.main:app' || true)
-[ "$workers" = 1 ] || fail "$workers uvicorn processes, want 1"
-caps=$(docker exec "$LAB_CONTAINER" sh -c 'grep CapEff /proc/1/status | cut -f2')
-[ "$caps" = 0000000000000000 ] || fail "effective caps $caps"
-peak=$(docker exec "$LAB_CONTAINER" cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0)
-ok "uid $uid, /app read-only, egress blocked, DNS blocked, CapEff 0, uvicorn processes $workers, memory.peak $((peak / 1048576)) MiB"
+# --workers 1: extra workers run as multiprocessing.spawn children, not as "uvicorn" processes, so count
+# every process in the container. No docker exec is running at this point.
+procs=$(docker top "$LAB_CONTAINER" -eo pid | tail -n +2 | grep -c . || true)
+[ "$procs" = 1 ] || fail "$procs processes in the container, want 1 (one uvicorn worker, nothing else)"
+# --cap-drop=ALL and no-new-privileges: a non-root uid has CapEff 0 anyway, so check every set, and the
+# bounding set above all, plus NoNewPrivs.
+in_c cat /proc/1/status >"$tmp/status"
+for set in CapInh CapPrm CapEff CapBnd CapAmb; do
+	v=$(awk -v k="$set:" '$1 == k { print $2 }' "$tmp/status")
+	[ "$v" = 0000000000000000 ] || fail "$set is \"$v\", want 0000000000000000"
+done
+nnp=$(awk '$1 == "NoNewPrivs:" { print $2 }' "$tmp/status")
+[ "$nnp" = 1 ] || fail "NoNewPrivs is \"$nnp\", want 1"
+# Peak RSS of the Service process (VmHWM), and the cgroup's memory.peak, which also counts page cache.
+hwm_kib=$(awk '$1 == "VmHWM:" { print $2 }' "$tmp/status")
+peak=$(in_c cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0)
+ok "uid $uid, root mount ro, /var/tmp refused, egress blocked, DNS blocked, 1 process, all cap sets 0, NoNewPrivs 1"
+ok "peak RSS (VmHWM) $((hwm_kib / 1024)) MiB, cgroup memory.peak $((peak / 1048576)) MiB"
 
 jq -n --arg version "$version" --arg outcome "$outcome" --arg root "$root" --arg uid "$uid" \
-	--argjson peak "$peak" --argjson workers "$workers" --arg image "$(docker inspect -f '{{.Image}}' "$LAB_CONTAINER")" '{
+	--argjson peak "$peak" --argjson hwm "$hwm_kib" --argjson procs "$procs" \
+	--arg image "$(docker inspect -f '{{.Image}}' "$LAB_CONTAINER")" '{
   service_version: $version, attribution_outcome: $outcome, root_symptom: $root,
-  container_uid: ($uid|tonumber), uvicorn_processes: $workers, memory_peak_bytes: $peak, image_id: $image,
+  container_uid: ($uid|tonumber), container_processes: $procs, peak_rss_bytes: ($hwm * 1024),
+  cgroup_memory_peak_bytes: $peak, image_id: $image,
   checks: ["healthz null", "openapi 2.0.0", "create 201", "observation 201 accepted 3", "duplicate 409",
-           "attribution 200 AttributionResponseV2", "delete 204", "delete again 404",
-           "non-root", "read-only", "no egress", "no DNS", "no caps"]
+           "attribution 200 AttributionResponseV2", "verdict Fail InfraHW", "root XID-79-GPU_HAS_FALLEN_OFF_THE_BUS",
+           "delete 204", "delete again 404", "non-root", "root mount ro", "/var/tmp not writable",
+           "no egress", "no DNS", "one process", "CapInh CapPrm CapEff CapBnd CapAmb all 0", "NoNewPrivs 1"]
 }' >"$here/.work/smoke.json"
 echo "smoke: all checks passed"

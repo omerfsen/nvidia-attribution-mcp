@@ -15,7 +15,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 work="$here/.work"
 dest="$work/src"
 
-git_ro() { git -c core.autocrlf=false -c core.safecrlf=false -c core.fileMode=true "$@"; }
+# --no-optional-locks: in a shared clone even a read can take index.lock; nothing here may write there.
+git_ro() { git --no-optional-locks -c core.autocrlf=false -c core.safecrlf=false -c core.fileMode=true "$@"; }
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -51,7 +52,6 @@ git_ro --git-dir="$scratch/check/.git" --work-tree="$dest.new" add -A -f .
 check=$(git_ro --git-dir="$scratch/check/.git" write-tree)
 [ "$check" = "$UPSTREAM_TREE" ] || { echo "fetch: extracted files hash to $check, want $UPSTREAM_TREE" >&2; exit 1; }
 
-echo "$UPSTREAM_COMMIT $UPSTREAM_TREE" >"$dest.new/.lab-fetched"
 rm -rf "$dest"
 mv "$dest.new" "$dest"
-echo "fetch: $dest holds commit $UPSTREAM_COMMIT, tree $UPSTREAM_TREE (verified by re-hashing $(find "$dest" -type f ! -name .lab-fetched | wc -l) files)"
+echo "fetch: $dest holds commit $UPSTREAM_COMMIT, tree $UPSTREAM_TREE (verified by re-hashing $(find "$dest" -type f | wc -l) files)"

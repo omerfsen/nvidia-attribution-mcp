@@ -11,8 +11,10 @@ end-to-end tests. Every job in it is a failure; it has no Pass job and no health
 
 - **Provenance:** `SOURCES` names the upstream URL, commit `6bbb99c05e318435f7b86d0233b1deb73ea0f621`,
   its tree and tags, and the git blob hash of each file.
-- **Check:** `make lab-corpus-verify` hashes every file again and fails on any change, missing or extra file.
-  It needs no clone and no network.
+- **Check:** `make lab-corpus-verify` hashes every file again (`git hash-object --no-filters`) and fails on any
+  change, a missing or extra file at any depth, a symlink, or a file count other than the pin's 452. Only the
+  top-level `SOURCES` and `README.md` are exempt. It needs no clone and no network. `.gitattributes` marks
+  `testdata/lab/**` as `-text`, so git never rewrites line endings here.
 - **Refresh:** `make lab-corpus` copies the files again from the verified upstream tree (`make lab-fetch`).
   Never edit them by hand.
 - **License:** Apache-2.0, Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. See `LICENSE` here and the

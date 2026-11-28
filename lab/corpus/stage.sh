@@ -42,7 +42,7 @@ rm -rf "$out/sample-data" "$out/configs" "$out/LICENSE"
 		mkdir -p "$out/$(dirname "$local")"
 		cp "$src/$up" "$out/$local"
 		chmod 0644 "$out/$local"
-		printf '%s %s %s\n' "$(git hash-object "$src/$up")" "$up" "$local"
+		printf '%s %s %s\n' "$(git hash-object --no-filters "$src/$up")" "$up" "$local"
 	done <"$list"
 } >"$out/SOURCES"
 
