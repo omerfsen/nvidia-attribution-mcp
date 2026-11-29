@@ -96,16 +96,18 @@ func (c *cache) put(key string, d *Diagnosis) bool {
 	return true
 }
 
-// get returns the diagnosis cached under key, if it is fresh. A hit is what
-// attribution_diagnose_job returns, so it becomes the job's newest.
-func (c *cache) get(key string) (*Diagnosis, bool) {
+// serve returns the diagnosis cached under key when it is fresh and usable says it may be
+// served. Only then does it become the job's newest: a hit that is not served (a lossy
+// verdict, rerun and then refused or failed) leaves the chain and cached_verdict on the
+// diagnosis attribution_diagnose_job last returned.
+func (c *cache) serve(key string, usable func(*Diagnosis) bool) (*Diagnosis, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.expire()
 
 	entry, ok := c.entries[key]
-	if !ok {
+	if !ok || !usable(entry.diagnosis) {
 		return nil, false
 	}
 

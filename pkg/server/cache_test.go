@@ -21,6 +21,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/time/rate"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
@@ -102,4 +103,55 @@ func TestTheCacheKeyCoversSkipsAndTheServiceVersion(t *testing.T) {
 // The mark that ends a cut warning list is the same string in both packages.
 func TestTheWarningsMarkAgrees(t *testing.T) {
 	assert.Equal(t, logroot.KindWarningsTruncated, verdict.KindWarningsTruncated)
+}
+
+// A cached verdict that is not served (a lossy one, whose rerun is then refused) does not
+// become the job's newest: list_jobs and the chain stay on the diagnosis last returned.
+func TestAHitThatIsNotServedLeavesTheNewest(t *testing.T) {
+	s := scenarioByName(t, "xid-79-host-log")
+	s.script.Observations = stableIDs(2)
+	h := startScenario(t, s)
+
+	whole := diagnoseXid(t, h)
+	require.False(t, whole.Partial)
+
+	returned, ok, _ := h.server.cache.latest("job-xid")
+	require.True(t, ok)
+
+	// The next call's key: the same job with one more (skipped) file. A lossy verdict waits
+	// there; the whole one is put again so it is the newest, as if returned after it.
+	index, _ := h.root.Index()
+	row, ok := index.Job("job-xid")
+	require.True(t, ok)
+	require.NoError(t, os.WriteFile(filepath.Join(h.dir, "applog", row.JobID, "old.log.gz"), []byte("x"), 0o644))
+
+	inv := h.server.root.Inventory(row, logroot.Sources{Applog: true, Syslog: true})
+	h.server.root.Hash(inv)
+
+	version, _, err := h.server.client.Version(t.Context())
+	require.NoError(t, err)
+
+	lossyView := *returned.View
+	lossyView.Partial = true
+	lossyView.Caveats = append([]string{verdict.CaveatObservationsFailed}, lossyView.Caveats...)
+	lossy := *returned
+	lossy.View = &lossyView
+
+	require.True(t, h.server.cache.put(h.server.cacheKey(row, inv, []string{"applog", "syslog"}, version), &lossy))
+	require.True(t, h.server.cache.put("returned", returned))
+
+	h.server.diagnose = rate.NewLimiter(0, 0)
+
+	refused := h.call(t, diagnoseToolName, map[string]any{"job": "job-xid"})
+	require.True(t, refused.IsError)
+	require.Contains(t, text(refused), "rate_limited")
+
+	newest, ok, _ := h.server.cache.latest("job-xid")
+	require.True(t, ok)
+	assert.Same(t, returned, newest, "the chain stays on what was last returned")
+
+	jobs := structured[ListJobsOutput](t, h.call(t, "attribution_list_jobs", nil))
+	require.Len(t, jobs.Jobs, 1)
+	require.NotNil(t, jobs.Jobs[0].CachedVerdict)
+	assert.False(t, jobs.Jobs[0].CachedVerdict.Partial, "cached_verdict is not the lossy one")
 }

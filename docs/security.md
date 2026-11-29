@@ -120,7 +120,7 @@ after 24 to 25 hours idle. There is no ledger or startup sweep in v0.1.0 (see
 | `evidence.basis` never says `workload_logs_only` for a diagnosis that read no workload log: one that read only host logs, with no bad host-log site, is `host_logs_only` | `TestEvidenceStatusFollowsUpstream` |
 | A failed or partial step is never a clean verdict: it is `isError`, or `partial` with what was lost | `TestAFailedCallIsNeverACleanVerdict`, `TestALossyVerdictIsDiagnosedAgain` |
 | Strict decode: `model_type` must be `AttributionResponseV2`, required fields present, enums outside the pinned API become `unknown` (caveat `unknown_enum`), IDs decode as int64 | `TestDecodeVerdict`, `TestUnknownEnumsAreUnknown`, `TestObservationIDsDecodeAsIntegers`, `TestEnumsMatchThePinnedOpenAPI` |
-| One builder, many views: the diagnosis and the symptom chain of the same verdict agree, also after a cache hit on an older diagnosis; with the cache off or a verdict too large to keep, the chain says `chain_unavailable` instead of sending the model back to diagnose | `TestViewsAgree`, `TestChainFollowsTheDiagnosisLastReturned`, `TestCacheTTLAndBudget`, `TestCacheOffMeansNoChain` |
+| One builder, many views: the diagnosis and the symptom chain of the same verdict agree, also after a cache hit on an older diagnosis; a cached verdict that is not served (a lossy one, rerun and then refused or failed) does not move the chain or `cached_verdict` off the diagnosis last returned; with the cache off or a verdict too large to keep, the chain says `chain_unavailable` instead of sending the model back to diagnose | `TestViewsAgree`, `TestChainFollowsTheDiagnosisLastReturned`, `TestAHitThatIsNotServedLeavesTheNewest`, `TestCacheTTLAndBudget`, `TestCacheOffMeansNoChain` |
 
 ### Protocol
 

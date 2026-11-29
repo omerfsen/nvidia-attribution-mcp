@@ -180,7 +180,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	key := s.cacheKey(row, inv, names, serviceVersion)
 
-	if cached, ok := s.cache.get(key); ok && !lostToService(cached.View) {
+	if cached, ok := s.cache.serve(key, func(d *Diagnosis) bool { return !lostToService(d.View) }); ok {
 		s.logDiagnose(ctx, in, auditRecord{outcome: "ok", cacheHit: true, session: "not_created"}, start)
 
 		session := SessionOut{Deleted: string(svcclient.SessionNotCreated), Cached: true,

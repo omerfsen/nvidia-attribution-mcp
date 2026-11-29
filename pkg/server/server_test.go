@@ -1115,6 +1115,11 @@ func TestClientGoneIsAShutdown(t *testing.T) {
 	assert.Equal(t, "DELETE /v2/attributor/{id}", routes[len(routes)-1], "the session is still deleted")
 }
 
+// anyHit serves any fresh entry.
+func anyHit(c *cache, key string) (*Diagnosis, bool) {
+	return c.serve(key, func(*Diagnosis) bool { return true })
+}
+
 // The cache drops a diagnosis at 30 minutes and the oldest first when over its budget.
 func TestCacheTTLAndBudget(t *testing.T) {
 	now := time.Date(2026, 11, 28, 12, 0, 0, 0, time.UTC)
@@ -1128,10 +1133,10 @@ func TestCacheTTLAndBudget(t *testing.T) {
 	require.True(t, put("b", "job-b", 40))
 	require.True(t, put("c", "job-c", 40), "the oldest goes to make room")
 
-	_, ok := c.get("a")
+	_, ok := anyHit(c, "a")
 	assert.False(t, ok, "evicted: 120 bytes would be over the 100-byte budget")
 
-	_, ok = c.get("b")
+	_, ok = anyHit(c, "b")
 	assert.True(t, ok)
 	assert.False(t, put("d", "job-d", 101), "a view over the whole budget is not cached")
 
@@ -1143,7 +1148,7 @@ func TestCacheTTLAndBudget(t *testing.T) {
 	assert.False(t, ok, "never an older diagnosis than the one returned")
 	assert.True(t, uncached)
 
-	_, ok = c.get("b2")
+	_, ok = anyHit(c, "b2")
 	require.True(t, ok, "a hit makes it the job's newest again")
 
 	_, ok, _ = c.latest("job-b")
@@ -1154,7 +1159,7 @@ func TestCacheTTLAndBudget(t *testing.T) {
 	assert.True(t, ok, "still fresh just before 30 minutes")
 
 	now = now.Add(time.Second)
-	_, ok = c.get("c")
+	_, ok = anyHit(c, "c")
 	assert.False(t, ok, "gone at 30 minutes")
 
 	entries, bytes := c.stats()
