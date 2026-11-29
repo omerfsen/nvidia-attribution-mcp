@@ -65,7 +65,7 @@ func TestLineErrors(t *testing.T) {
 		"123":       invalidRequest,
 		`"text"`:    invalidRequest,
 		`{"foo":1}`: invalidRequest,
-		`[{"jsonrpc":"2.0","id":1,"method":"ping"}]`:             nil,
+		`[{"jsonrpc":"2.0","id":1,"method":"ping"}]`:             batchRefused,
 		`{"jsonrpc":"2.0","id":1,"method":"ping"}`:               nil,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`: nil,
 	} {

@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -285,4 +286,81 @@ func TestUndecodableCallParamsGetABoundedReply(t *testing.T) {
 
 	raw.send(t, `{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"attribution_list_jobs"}}`)
 	assert.Contains(t, raw.next(t), `"id":20,"result"`, "a good call still runs")
+}
+
+// A JSON-RPC batch gets one fixed reply and runs nothing: not a tools/call with params that do
+// not decode (which the SDK would quote back in full), not a good one. The session goes on.
+func TestBatchesAreRefusedWithABoundedReply(t *testing.T) {
+	h := start(t, setup{noService: true})
+	raw := connectRaw(t, h)
+
+	pad := strings.Repeat("A", 1<<20)
+	for _, batch := range []string{
+		`[{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":123,"pad":"` + pad + `"}}]`,
+		`[{"jsonrpc":"2.0","id":8,"method":"tools/list","params":{"cursor":5,"pad":"` + pad + `"}}]`,
+		`[{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"attribution_list_jobs"}}]`,
+	} {
+		raw.send(t, batch)
+		assert.Equal(t, strings.TrimSpace(string(batchRefused)), raw.next(t))
+	}
+
+	assert.Empty(t, h.audit.lines(t), "no tool ran")
+
+	raw.send(t, `{"jsonrpc":"2.0","id":20,"method":"ping"}`)
+	assert.Equal(t, `{"jsonrpc":"2.0","id":20,"result":{}}`, raw.next(t))
+}
+
+// Every error reply is bounded, not only tools/call's: params another method cannot decode,
+// and a tool name that is not a tool, would be quoted back in full by the SDK.
+func TestEveryErrorReplyIsBounded(t *testing.T) {
+	raw := connectRaw(t, start(t, setup{noService: true}))
+
+	pad := strings.Repeat("A", 1<<20)
+	for id, line := range []string{
+		`{"jsonrpc":"2.0","id":30,"method":"tools/list","params":{"cursor":5,"pad":"` + pad + `"}}`,
+		`{"jsonrpc":"2.0","id":31,"method":"tools/call","params":{"name":"` + pad + `"}}`,
+		`{"jsonrpc":"2.0","id":32,"method":"initialize","params":{"protocolVersion":5,"pad":"` + pad + `"}}`,
+	} {
+		raw.send(t, line)
+
+		reply := raw.next(t)
+		assert.LessOrEqual(t, len(reply), maxErrorBytes, "line %d", id)
+		assert.Contains(t, reply, fmt.Sprintf(`"id":%d`, id+30))
+		assert.NotContains(t, reply, "AAAA", "line %d", id)
+	}
+
+	raw.send(t, `{"jsonrpc":"2.0","id":40,"method":"tools/list"}`)
+	assert.Contains(t, raw.next(t), `"id":40,"result"`, "the session goes on")
+}
+
+// The bound keeps the code the SDK would send, for a wrapped error too, and leaves a short
+// error alone.
+func TestBoundErrorReplyKeepsTheCode(t *testing.T) {
+	long := strings.Repeat("x", maxErrorBytes)
+	invalidParams := &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: "invalid params"}
+	id := func(n float64) jsonrpc.ID {
+		made, err := jsonrpc.MakeID(n)
+		require.NoError(t, err)
+
+		return made
+	}
+
+	bounded, ok := boundErrorReply(&jsonrpc.Response{
+		ID: id(1), Error: fmt.Errorf("handling 'tools/list': %w: %s", invalidParams, long),
+	})
+	require.True(t, ok)
+	assert.Equal(t, int64(jsonrpc.CodeInvalidParams), bounded.Error.(*jsonrpc.Error).Code)
+	assert.Equal(t, oversizedErrorMessage, bounded.Error.Error())
+
+	bounded, ok = boundErrorReply(&jsonrpc.Response{
+		ID: id(2), Error: &jsonrpc.Error{Code: -32000, Message: "m", Data: json.RawMessage(`"` + long + `"`)},
+	})
+	require.True(t, ok)
+	assert.Equal(t, int64(-32000), bounded.Error.(*jsonrpc.Error).Code)
+
+	_, ok = boundErrorReply(&jsonrpc.Response{ID: id(3), Error: invalidParams})
+	assert.False(t, ok)
+
+	_, ok = boundErrorReply(&jsonrpc.Response{ID: id(4), Result: json.RawMessage(`{}`)})
+	assert.False(t, ok)
 }

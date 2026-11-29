@@ -35,7 +35,7 @@ MCP client --stdio--> pkg/server --> pkg/logroot --os.Root, read-only--> log roo
 | `pkg/server/tools.go` | The seven tool literals and their schemas (`register`) |
 | `pkg/server/diagnose.go` | `attribution_diagnose_job`: single flight, the interval, the cache, the audit line (`logDiagnose`) |
 | `pkg/server/jobs.go`, `failures.go`, `render.go`, `cache.go` | The listing tools, the catalog tools, the views and their 64 KiB fitting, the verdict cache |
-| `pkg/server/protocol.go` | What goes around the SDK: null arguments, the panic guard, `resources/*` and `prompts/*` not found, `StdioTransport` (parse errors, no reply to a cancelled request) |
+| `pkg/server/protocol.go` | What goes around the SDK: null arguments, the panic guard, `resources/*` and `prompts/*` not found, `StdioTransport` (parse errors, batches refused, error replies bounded, no reply to a cancelled request) |
 | `pkg/logroot/` | `os.Root`, `contexts.json` loading and reload, the safe open, inventory, windows, hashes |
 | `pkg/entries/`, `pkg/isotime/` | The connector: applog and syslog entries, Python-compatible `splitlines`, UTF-8 replace, timestamps |
 | `pkg/svcclient/` | The `/v2` client: `guard.go` (the six routes), `owner.go`, `session.go` (create, observations, verdict, delete, the grace), `errors.go` (kinds) |

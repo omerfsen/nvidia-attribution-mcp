@@ -68,15 +68,19 @@ func receive(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
-// StdioTransport is the SDK's stdio transport with two changes the specs ask for.
+// StdioTransport is the SDK's stdio transport with four changes the specs ask for.
 //
 //   - A line that is not JSON gets a -32700 parse error, and a JSON line that is not a
 //     JSON-RPC message gets -32600; the session goes on. The SDK would end the session.
+//   - A JSON-RPC batch (an array) gets one fixed -32600 error and runs nothing. Batches left
+//     MCP at revision 2025-06-18, and go-sdk v1.8.0 would answer each bad member with its
+//     whole params quoted back.
+//   - Every error reply is bounded: an error message over maxErrorBytes, which only the SDK
+//     writes (it quotes undecodable params back, as large as the line), becomes a fixed one.
 //   - A response to a request the client has cancelled is not sent. The stdio spec says
 //     it MUST NOT be; go-sdk v1.8.0 sends it.
 //
-// JSON-RPC batches (arrays) and lines over mcp.DefaultMaxLineLength are left to the
-// SDK, which ends the session on a bad one.
+// Lines over mcp.DefaultMaxLineLength are left to the SDK, which ends the session.
 type StdioTransport struct {
 	Reader io.ReadCloser
 	Writer io.WriteCloser
@@ -138,6 +142,8 @@ func (c *joinedCloser) Close() error {
 var (
 	parseError     = []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}` + "\n")
 	invalidRequest = []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}` + "\n")
+	batchRefused   = []byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request: ` +
+		`JSON-RPC batches are not supported; send one message per line"}}` + "\n")
 )
 
 // filterLines copies each JSON-RPC line from in to out and answers the others itself.
@@ -154,8 +160,8 @@ func filterLines(in io.Reader, out *io.PipeWriter, replies io.Writer, logger *sl
 					return
 				}
 			} else {
-				logger.Warn("refused a line that is not a JSON-RPC message, or a tools/call whose params do not decode",
-					"bytes", len(trimmed))
+				logger.Warn("refused a line that is not a JSON-RPC message, a batch, or a tools/call whose params "+
+					"do not decode", "bytes", len(trimmed))
 
 				if _, err := replies.Write(reply); err != nil {
 					_ = out.CloseWithError(err)
@@ -204,7 +210,7 @@ func lineError(line []byte) []byte {
 
 	switch line[0] {
 	case '[':
-		return nil
+		return batchRefused
 	case '{':
 		if message, err := jsonrpc.DecodeMessage(line); err == nil {
 			return callParamsError(message)
@@ -298,7 +304,45 @@ func (c *cancelAware) Write(ctx context.Context, message jsonrpc.Message) error 
 			c.logger.Debug("dropped the response to a cancelled request")
 			return nil
 		}
+
+		if bounded, ok := boundErrorReply(response); ok {
+			c.logger.Warn("replaced an error reply over the size bound", "bytes", len(response.Error.Error()))
+			message = bounded
+		}
 	}
 
 	return c.Connection.Write(ctx, message)
+}
+
+// oversizedErrorMessage replaces an error message over maxErrorBytes. Only the SDK writes one:
+// it quotes params that do not decode back in full.
+const oversizedErrorMessage = "the request was refused; its error message was over the size bound and is " +
+	"not sent. Check the params against the method's schema; tools/list lists the tools"
+
+// boundErrorReply is response with a fixed error message when its error, as the SDK would
+// encode it (the outer message, data included), is over maxErrorBytes; ok is false when the
+// reply is already within the bound. The code is the one the SDK would send.
+func boundErrorReply(response *jsonrpc.Response) (*jsonrpc.Response, bool) {
+	if response.Error == nil {
+		return nil, false
+	}
+
+	size := len(response.Error.Error())
+
+	var code int64
+
+	if direct, ok := response.Error.(*jsonrpc.Error); ok {
+		size += len(direct.Data)
+		code = direct.Code
+	} else if wrapped := (*jsonrpc.Error)(nil); errors.As(response.Error, &wrapped) {
+		code = wrapped.Code
+	}
+
+	if size <= maxErrorBytes {
+		return nil, false
+	}
+
+	return &jsonrpc.Response{
+		ID: response.ID, Error: &jsonrpc.Error{Code: code, Message: oversizedErrorMessage}, Extra: response.Extra,
+	}, true
 }
