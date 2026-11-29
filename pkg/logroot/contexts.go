@@ -30,7 +30,9 @@ import (
 
 // Row limits.
 const (
-	MaxRows         = 10000
+	MaxRows = 10000
+	// MaxRowBytes bounds one row as written: 4096 nodes of the longest name take about 1 MiB.
+	MaxRowBytes     = 2 << 20
 	MaxNodes        = 4096
 	MaxGPUsPerNode  = 64
 	MaxSpan         = 366 * 24 * time.Hour
@@ -71,6 +73,7 @@ const (
 	ReasonBadCancelledBy  = "bad_cancelled_by"
 	ReasonBadGPUCount     = "bad_gpu_count"
 	ReasonTooManyRows     = "too_many_rows"
+	ReasonRowTooLarge     = "row_too_large"
 	TimezoneSourceGiven   = "given"
 	TimezoneSourceDerived = "derived"
 )
@@ -146,47 +149,115 @@ var allowedKeys = map[string]bool{
 
 // ParseContexts reads contexts.json: a list of rows, or {"contexts": [...]}. Only invalid
 // JSON or a wrong top-level shape is an error; a bad row is skipped and counted.
+//
+// The rows are read one at a time, so what a load costs is bounded by one row, not by the
+// file: a row past MaxRows is only checked as JSON and counted, and a row over MaxRowBytes is
+// skipped before it is decoded. Decoding a whole 16 MiB file into one tree first cost up to
+// 0.9 GiB for some shapes.
 func ParseContexts(raw []byte, defaultGPUsPerNode int) (*Index, error) {
-	var top any
-	if err := strictUnmarshal(raw, &top); err != nil {
-		return nil, fmt.Errorf("contexts.json is not valid JSON: %w", err)
-	}
-
-	var list []any
-
-	switch value := top.(type) {
-	case []any:
-		list = value
-	case map[string]any:
-		contexts, ok := value["contexts"].([]any)
-		if !ok {
-			return nil, errors.New(`contexts.json must be a list of rows or an object with a "contexts" list`)
-		}
-
-		list = contexts
-	default:
-		return nil, errors.New(`contexts.json must be a list of rows or an object with a "contexts" list`)
-	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
 
 	index := &Index{byID: map[string]*Row{}, Skipped: map[string]int{}, Rows: []*Row{}}
 	counts := map[string]int{}
 
 	var rows []*Row
 
-	for i, item := range list {
-		if i >= MaxRows {
-			index.Skipped[ReasonTooManyRows] += len(list) - MaxRows
-			break
+	// readList reads the rows of a list whose '[' was just read.
+	readList := func() error {
+		// One buffer for every row: Unmarshal into a json.RawMessage reuses it.
+		var item json.RawMessage
+
+		for i := 0; decoder.More(); i++ {
+			if err := decoder.Decode(&item); err != nil {
+				return fmt.Errorf("contexts.json is not valid JSON: %w", err)
+			}
+
+			switch {
+			case i >= MaxRows:
+				index.Skipped[ReasonTooManyRows]++
+				continue
+			case len(item) > MaxRowBytes:
+				index.Skipped[ReasonRowTooLarge]++
+				continue
+			}
+
+			var value any
+			if err := strictUnmarshal(item, &value); err != nil {
+				return fmt.Errorf("contexts.json is not valid JSON: %w", err)
+			}
+
+			row, reason := parseRow(value, defaultGPUsPerNode)
+			if reason != "" {
+				index.Skipped[reason]++
+				continue
+			}
+
+			counts[row.ID]++
+			rows = append(rows, row)
 		}
 
-		row, reason := parseRow(item, defaultGPUsPerNode)
-		if reason != "" {
-			index.Skipped[reason]++
-			continue
+		return expectDelim(decoder, ']')
+	}
+
+	shape := errors.New(`contexts.json must be a list of rows or an object with a "contexts" list`)
+
+	first, err := decoder.Token()
+	if err != nil {
+		return nil, fmt.Errorf("contexts.json is not valid JSON: %w", err)
+	}
+
+	switch first {
+	case json.Delim('['):
+		if err := readList(); err != nil {
+			return nil, err
+		}
+	case json.Delim('{'):
+		found := false
+
+		for decoder.More() {
+			key, err := decoder.Token()
+			if err != nil {
+				return nil, fmt.Errorf("contexts.json is not valid JSON: %w", err)
+			}
+
+			if key != "contexts" {
+				var skip json.RawMessage
+				if err := decoder.Decode(&skip); err != nil {
+					return nil, fmt.Errorf("contexts.json is not valid JSON: %w", err)
+				}
+
+				continue
+			}
+
+			if found {
+				return nil, errors.New(`contexts.json has more than one "contexts" key`)
+			}
+
+			found = true
+
+			if err := expectDelim(decoder, '['); err != nil {
+				return nil, err
+			}
+
+			if err := readList(); err != nil {
+				return nil, err
+			}
 		}
 
-		counts[row.ID]++
-		rows = append(rows, row)
+		if !found {
+			return nil, shape
+		}
+
+		if err := expectDelim(decoder, '}'); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, shape
+	}
+
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, errors.New("contexts.json is not valid JSON: data after the JSON value")
 	}
 
 	// An id given twice is ambiguous: every copy is refused.
@@ -201,6 +272,21 @@ func ParseContexts(raw []byte, defaultGPUsPerNode int) (*Index, error) {
 	}
 
 	return index, nil
+}
+
+// expectDelim reads the next token and refuses anything but want. In a list or an object,
+// a value of another shape where a list belongs is the wrong top-level shape.
+func expectDelim(decoder *json.Decoder, want json.Delim) error {
+	token, err := decoder.Token()
+	if err != nil {
+		return fmt.Errorf("contexts.json is not valid JSON: %w", err)
+	}
+
+	if token != want {
+		return errors.New(`contexts.json must be a list of rows or an object with a "contexts" list`)
+	}
+
+	return nil
 }
 
 // strictUnmarshal decodes one JSON value with numbers kept exact, and refuses trailing data.

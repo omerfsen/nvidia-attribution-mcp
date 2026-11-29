@@ -53,7 +53,6 @@ type Warning struct {
 
 // File is one file that will be sent: its window is the last MaxFileBytes of it.
 type File struct {
-	info        fs.FileInfo
 	rel         string // path inside the root; never returned
 	Source      string
 	Node        string // the node as written in the row; "" for applog
@@ -65,6 +64,7 @@ type File struct {
 	Index       int // position within its directory, after the skips
 	Cut         bool
 	SHA256      [32]byte
+	seen        seen // what the Lstat showed, for the check at read time
 	Hashed      bool
 }
 
@@ -111,6 +111,9 @@ type Inventory struct {
 	Warnings []Warning
 	// WarningsDropped counts warnings left out of Warnings past MaxWarnings.
 	WarningsDropped int
+	// LossDropped: a warning left out past MaxWarnings was a loss (see LossKind), so partial
+	// holds even when every warning kept is harmless.
+	LossDropped bool
 	// Missing counts missing directories: applog_dir, syslog_dir, node_dir.
 	Missing       map[string]int
 	BytesToSend   int64
@@ -146,16 +149,41 @@ const MaxWarnings = 256
 // KindWarningsTruncated is the last warning when more were dropped.
 const KindWarningsTruncated = "warnings_truncated"
 
+// LossKind reports a warning kind that means evidence did not reach the Service: anything but
+// an empty file (upstream skips those too), a group- or world-writable directory (reported,
+// not refused) and the warnings_truncated mark itself.
+func LossKind(kind string) bool {
+	return kind != KindEmpty && kind != KindWritableDir && kind != KindWarningsTruncated
+}
+
 func (inv *Inventory) warn(resource, kind string) {
-	switch {
-	case len(inv.Warnings) < MaxWarnings:
+	if len(inv.Warnings) < MaxWarnings {
 		inv.Warnings = append(inv.Warnings, Warning{Resource: resource, Kind: kind})
-	case len(inv.Warnings) == MaxWarnings:
-		inv.Warnings = append(inv.Warnings, Warning{Resource: "applog+syslog", Kind: KindWarningsTruncated})
-		inv.WarningsDropped++
-	default:
-		inv.WarningsDropped++
+		return
 	}
+
+	if len(inv.Warnings) == MaxWarnings {
+		inv.Warnings = append(inv.Warnings, Warning{Resource: "applog+syslog", Kind: KindWarningsTruncated})
+	}
+
+	inv.WarningsDropped++
+	inv.LossDropped = inv.LossDropped || LossKind(kind)
+}
+
+// Partial reports that something the inventory found means evidence will not reach the
+// Service whole: a loss warning, kept or dropped.
+func (inv *Inventory) Partial() bool {
+	if inv.LossDropped {
+		return true
+	}
+
+	for _, w := range inv.Warnings {
+		if LossKind(w.Kind) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // skip counts n skipped files of a kind and warns once for them on resource.
@@ -384,6 +412,9 @@ func (r *Root) listDir(inv *Inventory, dir *os.Root, rel, resource string, count
 
 	var names []string
 
+	// Names past the 64 smallest, counted as they are trimmed and warned about once.
+	tooMany := 0
+
 	for {
 		entries, err := listing.ReadDir(readDirBatch)
 		for _, entry := range entries {
@@ -394,7 +425,7 @@ func (r *Root) listDir(inv *Inventory, dir *os.Root, rel, resource string, count
 				// Keep memory bounded: only the 64 smallest names can be read.
 				if len(names) > 4*MaxFilesPerDir {
 					sort.Strings(names)
-					inv.skip(counts, resource, KindTooManyFiles, len(names)-MaxFilesPerDir)
+					tooMany += len(names) - MaxFilesPerDir
 					names = names[:MaxFilesPerDir]
 				}
 			}
@@ -413,9 +444,11 @@ func (r *Root) listDir(inv *Inventory, dir *os.Root, rel, resource string, count
 	sort.Strings(names)
 
 	if len(names) > MaxFilesPerDir {
-		inv.skip(counts, resource, KindTooManyFiles, len(names)-MaxFilesPerDir)
+		tooMany += len(names) - MaxFilesPerDir
 		names = names[:MaxFilesPerDir]
 	}
+
+	inv.skip(counts, resource, KindTooManyFiles, tooMany)
 
 	for _, name := range names {
 		child := rel + "/" + name
@@ -433,7 +466,7 @@ func (r *Root) listDir(inv *Inventory, dir *os.Root, rel, resource string, count
 		case info.Size() == 0:
 			inv.skip(counts, resource+"/"+display, KindEmpty, 1) // upstream skips empty files too
 		default:
-			files = append(files, File{info: info, rel: child, Display: display, Size: info.Size()})
+			files = append(files, File{seen: seenOf(info), rel: child, Display: display, Size: info.Size()})
 		}
 	}
 

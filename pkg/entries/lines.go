@@ -22,7 +22,8 @@ import (
 )
 
 // Line is one entry of an observation found again in its window: the 1-based line it
-// starts on, as this server splits the window, and the entry's text.
+// starts on, as this server splits the window, and the entry's text. Text is a copy, so a
+// Line kept for later never keeps the whole decoded window alive.
 type Line struct {
 	Text   string
 	Number int
@@ -53,7 +54,7 @@ func EntryLines(row *logroot.Row, source string, data []byte, indexes []int) map
 
 		eachPiece(tail, func(piece string) {
 			if wanted[index] {
-				out[index] = Line{Number: offset + index + 1, Text: piece}
+				out[index] = Line{Number: offset + index + 1, Text: strings.Clone(piece)}
 			}
 
 			index++
@@ -83,7 +84,7 @@ func EntryLines(row *logroot.Row, source string, data []byte, indexes []int) map
 		}
 
 		if wanted[index] {
-			out[index] = Line{Number: number, Text: line}
+			out[index] = Line{Number: number, Text: strings.Clone(line)}
 		}
 
 		index++

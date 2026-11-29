@@ -15,7 +15,9 @@
 package entries
 
 import (
+	"bytes"
 	"encoding/json"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -89,4 +91,60 @@ func TestEntryLinesFindWhatWasSent(t *testing.T) {
 	cut := EntryLines(r, wire.SourceApplog, []byte("a\nb\nc\nd"), []int{0, 1})
 	assert.Equal(t, map[int]Line{0: {Number: 3, Text: "c"}, 1: {Number: 4, Text: "d"}}, cut,
 		"with the cap, entry 0 is the first kept piece")
+}
+
+// A cited line is a copy: holding it does not keep the decoded window alive. Each window here
+// decodes to 24 MiB (every byte invalid becomes U+FFFD), and eight cited lines are kept.
+func TestEntryLinesDoNotPinTheWindow(t *testing.T) {
+	if raceEnabled {
+		t.Skip("counts memory, which the race detector changes; and a forced collection crashes the Go " +
+			"runtime under the amd64 emulation make test-race-amd64 uses (found pointer to free object)")
+	}
+
+	r := row(t)
+
+	window := func(source string) []byte {
+		data := bytes.Repeat([]byte{0xff}, 8<<20)
+		line := "2026-01-05T11:00:01Z cited\n"
+		copy(data[len(data)-len(line):], line)
+		data[len(data)-len(line)-1] = '\n'
+
+		return data
+	}
+
+	var kept []map[int]Line
+
+	runtime.GC()
+
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+
+	for i := range 8 {
+		source := wire.SourceApplog
+		if i%2 == 1 {
+			source = wire.SourceSyslog
+		}
+
+		data := window(source)
+		index := 0
+
+		if source == wire.SourceApplog {
+			index = 1
+		}
+
+		found := EntryLines(r, source, data, []int{index})
+		require.Len(t, found, 1, source)
+		require.Equal(t, "2026-01-05T11:00:01Z cited", found[index].Text, source)
+		kept = append(kept, found)
+	}
+
+	runtime.GC()
+
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+
+	grown := int64(after.HeapAlloc) - int64(before.HeapAlloc)
+	assert.Less(t, grown, int64(4<<20), "eight kept lines must not hold their 24 MiB windows: the heap grew %d MiB",
+		grown>>20)
+	runtime.KeepAlive(kept)
 }

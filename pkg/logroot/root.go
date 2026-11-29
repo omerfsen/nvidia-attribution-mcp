@@ -193,7 +193,7 @@ func (r *Root) loadContexts() (*Index, stamp, error) {
 		return nil, stamp{}, fmt.Errorf("%s is over %d MiB", ContextsFile, MaxContextsBytes>>20)
 	}
 
-	file, kind := r.openChecked(ContextsFile, info)
+	file, kind := r.openChecked(ContextsFile, seenOf(info))
 	if kind != "" {
 		return nil, stamp{}, fmt.Errorf("%s could not be opened safely (%s)", ContextsFile, kind)
 	}
@@ -245,11 +245,23 @@ const (
 	KindWritableDir  = "writable_dir"
 )
 
+// seen is what an Lstat showed of a file or directory, kept to check later opens against.
+// It is much smaller than the fs.FileInfo it comes from, which an inventory holds per file.
+type seen struct {
+	stamp   stamp
+	regular bool
+	dir     bool
+}
+
+func seenOf(info fs.FileInfo) seen {
+	return seen{stamp: stampOf(info), regular: info.Mode().IsRegular(), dir: info.IsDir()}
+}
+
 // openChecked opens name for reading without blocking, and checks by fstat that it is the
 // same regular file (or directory) the Lstat saw. os.Root follows a final symlink even with
 // O_NOFOLLOW (seen on Go 1.27.4), so the device and inode comparison is what refuses a
 // name swapped for a link after the Lstat. It returns a skip kind instead of an error.
-func (r *Root) openChecked(name string, seen fs.FileInfo) (*os.File, string) {
+func (r *Root) openChecked(name string, want seen) (*os.File, string) {
 	file, err := r.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		if errors.Is(err, syscall.ELOOP) {
@@ -265,10 +277,11 @@ func (r *Root) openChecked(name string, seen fs.FileInfo) (*os.File, string) {
 		return nil, KindReadError
 	}
 
-	want, got := stampOf(seen), stampOf(info)
-	sameKind := info.Mode().IsRegular() == seen.Mode().IsRegular() && info.IsDir() == seen.IsDir()
+	got := stampOf(info)
+	sameKind := info.Mode().IsRegular() == want.regular && info.IsDir() == want.dir
 
-	if !sameKind || (!info.Mode().IsRegular() && !info.IsDir()) || want.dev != got.dev || want.ino != got.ino {
+	if !sameKind || (!info.Mode().IsRegular() && !info.IsDir()) || want.stamp.dev != got.dev ||
+		want.stamp.ino != got.ino {
 		_ = file.Close()
 		return nil, KindNotRegular
 	}

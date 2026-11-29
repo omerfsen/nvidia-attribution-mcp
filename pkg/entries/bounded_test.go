@@ -193,6 +193,11 @@ func TestDoubleEscapeMatchesEscapingTwice(t *testing.T) {
 // when the observation is refused. Every byte allocated while building it is counted, not
 // just the peak.
 func TestHostileWindowsStayBounded(t *testing.T) {
+	if raceEnabled {
+		t.Skip("counts memory, which the race detector changes; and a forced collection crashes the Go " +
+			"runtime under the amd64 emulation make test-race-amd64 uses (found pointer to free object)")
+	}
+
 	const (
 		window = 8 << 20
 		slack  = 1 << 20 // the context, the frames, the closures

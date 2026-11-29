@@ -90,7 +90,7 @@ func (r *Root) ReadWindow(f *File) ([]byte, error) {
 }
 
 func (r *Root) readWindow(f *File) ([]byte, error) {
-	file, kind := r.openChecked(f.rel, f.info)
+	file, kind := r.openChecked(f.rel, f.seen)
 
 	switch kind {
 	case "":

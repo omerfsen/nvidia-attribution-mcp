@@ -20,6 +20,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -776,7 +777,24 @@ func TestTooManyFiles(t *testing.T) {
 	assert.Equal(t, "f000.log", inv.Applog[0].Display)
 	assert.Equal(t, "f063.log", inv.Applog[MaxFilesPerDir-1].Display)
 	assert.Equal(t, 300-MaxFilesPerDir, inv.ApplogSkipped[KindTooManyFiles])
-	assert.Contains(t, inv.Warnings, Warning{Resource: "applog/job-1", Kind: KindTooManyFiles})
+	assert.Equal(t, []Warning{{Resource: "applog/job-1", Kind: KindTooManyFiles}}, inv.Warnings,
+		"one warning for the directory, however many trims the listing took")
+}
+
+// Past MaxWarnings the mark alone does not make a job partial: only a dropped warning that is
+// a loss does. 300 writable or empty node directories lose nothing.
+func TestDroppedHarmlessWarningsAreNotALoss(t *testing.T) {
+	inv := &Inventory{Skipped: map[string]int{}}
+	for i := range 300 {
+		inv.warn(fmt.Sprintf("syslog/job-1/n%d", i), KindWritableDir)
+	}
+
+	require.Len(t, inv.Warnings, MaxWarnings+1)
+	assert.Equal(t, KindWarningsTruncated, inv.Warnings[MaxWarnings].Kind)
+	assert.False(t, inv.Partial(), "nothing was lost")
+
+	inv.warn("syslog/job-1/n0/link.log", KindSymlink)
+	assert.True(t, inv.Partial(), "a dropped symlink skip is a loss")
 }
 
 func TestHugeFilesAreTailCapped(t *testing.T) {
@@ -898,4 +916,57 @@ func TestSymlinkedTopDirectoryIsNotFollowed(t *testing.T) {
 	// Counted by source too, so a diagnosis says files_skipped, not just a warning.
 	assert.Equal(t, map[string]int{KindSymlink: 1}, inv.ApplogSkipped)
 	assert.Equal(t, map[string]int{KindSymlink: 1}, inv.SyslogSkipped)
+}
+
+// What a contexts.json under the 16 MiB cap costs to load is bounded by a row, not by the
+// file: shapes that decoded into a 0.5 to 0.9 GiB tree as a whole cost a small part of that
+// now, and the row cap counts what it leaves out.
+func TestContextsCostIsBoundedByARow(t *testing.T) {
+	if testing.Short() || raceEnabled {
+		t.Skip("scans 16 MiB files five times; too slow under the race detector's emulation")
+	}
+
+	fill := func(open, item, closing string) []byte {
+		n := (MaxContextsBytes - len(open) - len(closing)) / (len(item) + 1)
+		return []byte(open + strings.Repeat(item+",", n-1) + item + closing)
+	}
+
+	for name, raw := range map[string][]byte{
+		"objects": fill("[", `{"a":{}}`, "]"),
+		"lists":   fill("[", `[]`, "]"),
+		"one row": fill(`[{"nodes":[`, `[]`, `]}]`),
+		"wrapped": fill(`{"contexts":[`, `{}`, `]}`),
+		"numbers": fill("[", `1`, "]"),
+	} {
+		require.LessOrEqual(t, len(raw), MaxContextsBytes, name)
+
+		runtime.GC()
+
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+
+		index, err := ParseContexts(raw, 0)
+
+		runtime.ReadMemStats(&after)
+		require.NoError(t, err, name)
+
+		allocated := after.TotalAlloc - before.TotalAlloc
+		t.Logf("%s: allocated %d MiB, skipped %v", name, allocated>>20, index.Skipped)
+		assert.Less(t, allocated, uint64(64<<20), name)
+		assert.Empty(t, index.Rows, name)
+	}
+
+	index, err := ParseContexts(fill("[", `1`, "]"), 0)
+	require.NoError(t, err)
+	assert.Equal(t, MaxRows, index.Skipped[ReasonNotObject])
+	assert.Positive(t, index.Skipped[ReasonTooManyRows])
+
+	index, err = ParseContexts(fill(`[{"nodes":[`, `[]`, `]}]`), 0)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{ReasonRowTooLarge: 1}, index.Skipped)
+
+	for _, bad := range []string{`[1,2`, `[1] x`, `{"contexts":1}`, `{"other":[]}`, `{"contexts":[],"contexts":[]}`, `7`} {
+		_, err := ParseContexts([]byte(bad), 0)
+		assert.Error(t, err, bad)
+	}
 }
