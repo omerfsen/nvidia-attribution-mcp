@@ -1,7 +1,7 @@
 {
   "case": "corpus",
   "claim": "All 118 corpus jobs, diagnosed once each through the binary on stdio against the real Service 2.0.0, cache off; each row is this server's answer beside the corpus manifest's.",
-  "diagnose_ms_total": 18133,
+  "diagnose_ms_total": 20174,
   "jobs": [
     {
       "job": "workload-0001",
@@ -33,7 +33,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 496
+      "duration_ms": 510
     },
     {
       "job": "workload-0002",
@@ -65,7 +65,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 132
+      "duration_ms": 138
     },
     {
       "job": "workload-0003",
@@ -97,7 +97,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 247
+      "duration_ms": 296
     },
     {
       "job": "workload-0004",
@@ -129,7 +129,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 132
+      "duration_ms": 196
     },
     {
       "job": "workload-0005",
@@ -161,7 +161,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 165
+      "duration_ms": 139
     },
     {
       "job": "workload-0006",
@@ -193,7 +193,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 166
+      "duration_ms": 181
     },
     {
       "job": "workload-0007",
@@ -225,7 +225,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 132
+      "duration_ms": 169
     },
     {
       "job": "workload-0008",
@@ -257,7 +257,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 133
+      "duration_ms": 139
     },
     {
       "job": "workload-0009",
@@ -289,7 +289,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 166
+      "duration_ms": 295
     },
     {
       "job": "workload-0010",
@@ -321,7 +321,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 154
+      "duration_ms": 259
     },
     {
       "job": "workload-0011",
@@ -353,7 +353,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 133
+      "duration_ms": 164
     },
     {
       "job": "workload-0012",
@@ -385,7 +385,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 231
+      "duration_ms": 219
     },
     {
       "job": "workload-0013",
@@ -417,7 +417,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 136
+      "duration_ms": 146
     },
     {
       "job": "workload-0014",
@@ -449,7 +449,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 138
+      "duration_ms": 177
     },
     {
       "job": "workload-0015",
@@ -513,7 +513,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 133
+      "duration_ms": 146
     },
     {
       "job": "workload-0017",
@@ -545,7 +545,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 138
+      "duration_ms": 146
     },
     {
       "job": "workload-0018",
@@ -577,7 +577,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 172
+      "duration_ms": 329
     },
     {
       "job": "workload-0019",
@@ -609,7 +609,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 139
+      "duration_ms": 285
     },
     {
       "job": "workload-0020",
@@ -641,7 +641,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 158
+      "duration_ms": 149
     },
     {
       "job": "workload-0021",
@@ -673,7 +673,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 172
+      "duration_ms": 178
     },
     {
       "job": "workload-0022",
@@ -705,7 +705,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 133
+      "duration_ms": 141
     },
     {
       "job": "workload-0023",
@@ -737,7 +737,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 134
+      "duration_ms": 142
     },
     {
       "job": "workload-0024",
@@ -769,7 +769,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 170
+      "duration_ms": 196
     },
     {
       "job": "workload-0025",
@@ -801,7 +801,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 165
+      "duration_ms": 137
     },
     {
       "job": "workload-0026",
@@ -865,7 +865,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 172
+      "duration_ms": 173
     },
     {
       "job": "workload-0028",
@@ -897,7 +897,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 132
+      "duration_ms": 159
     },
     {
       "job": "workload-0029",
@@ -929,7 +929,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 132
+      "duration_ms": 165
     },
     {
       "job": "workload-0030",
@@ -961,7 +961,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 202
+      "duration_ms": 167
     },
     {
       "job": "workload-0031",
@@ -993,7 +993,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 129
+      "duration_ms": 128
     },
     {
       "job": "workload-0032",
@@ -1089,7 +1089,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 126
+      "duration_ms": 152
     },
     {
       "job": "workload-0035",
@@ -1121,7 +1121,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 154
+      "duration_ms": 131
     },
     {
       "job": "workload-0036",
@@ -1153,7 +1153,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 161
+      "duration_ms": 167
     },
     {
       "job": "workload-0037",
@@ -1185,7 +1185,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 119
+      "duration_ms": 128
     },
     {
       "job": "workload-0038",
@@ -1217,7 +1217,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 122
+      "duration_ms": 131
     },
     {
       "job": "workload-0039",
@@ -1249,7 +1249,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 166
+      "duration_ms": 202
     },
     {
       "job": "workload-0040",
@@ -1281,7 +1281,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 154
+      "duration_ms": 131
     },
     {
       "job": "workload-0041",
@@ -1313,7 +1313,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 124
+      "duration_ms": 137
     },
     {
       "job": "workload-0042",
@@ -1345,7 +1345,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 162
+      "duration_ms": 170
     },
     {
       "job": "workload-0043",
@@ -1378,7 +1378,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 131
+      "duration_ms": 137
     },
     {
       "job": "workload-0044",
@@ -1411,7 +1411,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 127
+      "duration_ms": 151
     },
     {
       "job": "workload-0045",
@@ -1443,7 +1443,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 195
+      "duration_ms": 167
     },
     {
       "job": "workload-0046",
@@ -1476,7 +1476,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 118
+      "duration_ms": 125
     },
     {
       "job": "workload-0047",
@@ -1509,7 +1509,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 128
+      "duration_ms": 123
     },
     {
       "job": "workload-0048",
@@ -1542,7 +1542,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 153
+      "duration_ms": 165
     },
     {
       "job": "workload-0049",
@@ -1574,7 +1574,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 123
+      "duration_ms": 156
     },
     {
       "job": "workload-0050",
@@ -1606,7 +1606,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 153
+      "duration_ms": 130
     },
     {
       "job": "workload-0051",
@@ -1638,7 +1638,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 159
+      "duration_ms": 164
     },
     {
       "job": "workload-0052",
@@ -1670,7 +1670,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 121
+      "duration_ms": 128
     },
     {
       "job": "workload-0053",
@@ -1703,7 +1703,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 119
+      "duration_ms": 125
     },
     {
       "job": "workload-0054",
@@ -1736,7 +1736,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 157
+      "duration_ms": 200
     },
     {
       "job": "workload-0055",
@@ -1768,7 +1768,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 149
+      "duration_ms": 129
     },
     {
       "job": "workload-0056",
@@ -1800,7 +1800,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 124
+      "duration_ms": 133
     },
     {
       "job": "workload-0057",
@@ -1832,7 +1832,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 161
+      "duration_ms": 168
     },
     {
       "job": "workload-0058",
@@ -1864,7 +1864,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 128
+      "duration_ms": 133
     },
     {
       "job": "workload-0059",
@@ -1896,7 +1896,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 121
+      "duration_ms": 157
     },
     {
       "job": "workload-0060",
@@ -1928,7 +1928,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 192
+      "duration_ms": 168
     },
     {
       "job": "workload-0063",
@@ -1960,7 +1960,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 158
+      "duration_ms": 169
     },
     {
       "job": "workload-0064",
@@ -1992,7 +1992,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 121
+      "duration_ms": 145
     },
     {
       "job": "workload-0065",
@@ -2025,7 +2025,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 123
+      "duration_ms": 134
     },
     {
       "job": "workload-0066",
@@ -2058,7 +2058,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 163
+      "duration_ms": 212
     },
     {
       "job": "workload-0067",
@@ -2073,7 +2073,7 @@
       "root_file": "syslog/workload-0067/node-0067/syslog.log",
       "expected_evidence_path": "syslog/workload-0067/node-0067/syslog.log",
       "root_file_ref_match": "named_other_line",
-      "root_line": 8,
+      "root_line": 7,
       "evidence_marker_line": 2,
       "manifest_responsible_nodes": [
         "node-0067"
@@ -2090,7 +2090,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 174
+      "duration_ms": 149
     },
     {
       "job": "workload-0068",
@@ -2105,7 +2105,7 @@
       "root_file": "syslog/workload-0068/node-0068/syslog.log",
       "expected_evidence_path": "syslog/workload-0068/node-0068/syslog.log",
       "root_file_ref_match": "named_other_line",
-      "root_line": 4,
+      "root_line": 3,
       "evidence_marker_line": 2,
       "manifest_responsible_nodes": [
         "node-0068"
@@ -2122,7 +2122,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 139
+      "duration_ms": 152
     },
     {
       "job": "workload-0069",
@@ -2137,7 +2137,7 @@
       "root_file": "applog/workload-0069/application.log",
       "expected_evidence_path": "applog/workload-0069/application.log",
       "root_file_ref_match": "marker_in_line",
-      "root_line": 3,
+      "root_line": 2,
       "evidence_marker_line": 2,
       "manifest_responsible_nodes": [],
       "responsible_nodes": [],
@@ -2159,7 +2159,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 160
+      "duration_ms": 170
     },
     {
       "job": "workload-0070",
@@ -2192,7 +2192,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 121
+      "duration_ms": 132
     },
     {
       "job": "workload-0071",
@@ -2226,7 +2226,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 134
+      "duration_ms": 161
     },
     {
       "job": "workload-0072",
@@ -2260,7 +2260,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 202
+      "duration_ms": 173
     },
     {
       "job": "workload-0073",
@@ -2291,7 +2291,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 120
+      "duration_ms": 124
     },
     {
       "job": "workload-0074",
@@ -2322,7 +2322,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 118
+      "duration_ms": 124
     },
     {
       "job": "workload-0075",
@@ -2354,7 +2354,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 159
+      "duration_ms": 167
     },
     {
       "job": "workload-0076",
@@ -2386,7 +2386,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 122
+      "duration_ms": 146
     },
     {
       "job": "workload-0077",
@@ -2419,7 +2419,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 169
+      "duration_ms": 141
     },
     {
       "job": "workload-0078",
@@ -2452,7 +2452,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 168
+      "duration_ms": 177
     },
     {
       "job": "workload-0079",
@@ -2485,7 +2485,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 127
+      "duration_ms": 136
     },
     {
       "job": "workload-0080",
@@ -2518,7 +2518,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 129
+      "duration_ms": 136
     },
     {
       "job": "workload-0081",
@@ -2550,7 +2550,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 154
+      "duration_ms": 201
     },
     {
       "job": "workload-0082",
@@ -2582,7 +2582,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 153
+      "duration_ms": 128
     },
     {
       "job": "workload-0083",
@@ -2614,7 +2614,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 119
+      "duration_ms": 130
     },
     {
       "job": "workload-0084",
@@ -2646,7 +2646,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 155
+      "duration_ms": 165
     },
     {
       "job": "workload-0085",
@@ -2679,7 +2679,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 120
+      "duration_ms": 125
     },
     {
       "job": "workload-0086",
@@ -2712,7 +2712,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 119
+      "duration_ms": 152
     },
     {
       "job": "workload-0087",
@@ -2745,7 +2745,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 190
+      "duration_ms": 164
     },
     {
       "job": "workload-0088",
@@ -2778,7 +2778,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 117
+      "duration_ms": 123
     },
     {
       "job": "workload-0089",
@@ -2811,7 +2811,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 118
+      "duration_ms": 127
     },
     {
       "job": "workload-0090",
@@ -2844,7 +2844,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 153
+      "duration_ms": 164
     },
     {
       "job": "workload-0091",
@@ -2876,7 +2876,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 118
+      "duration_ms": 158
     },
     {
       "job": "workload-0092",
@@ -2908,7 +2908,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 142
+      "duration_ms": 125
     },
     {
       "job": "workload-0093",
@@ -2940,7 +2940,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 155
+      "duration_ms": 171
     },
     {
       "job": "workload-0094",
@@ -2972,7 +2972,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 118
+      "duration_ms": 130
     },
     {
       "job": "workload-0095",
@@ -3004,7 +3004,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 119
+      "duration_ms": 128
     },
     {
       "job": "workload-0096",
@@ -3036,7 +3036,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 170
+      "duration_ms": 186
     },
     {
       "job": "workload-0097",
@@ -3068,7 +3068,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 154
+      "duration_ms": 124
     },
     {
       "job": "workload-0098",
@@ -3100,7 +3100,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 122
+      "duration_ms": 124
     },
     {
       "job": "workload-0099",
@@ -3132,7 +3132,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 157
+      "duration_ms": 161
     },
     {
       "job": "workload-0100",
@@ -3164,7 +3164,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 118
+      "duration_ms": 123
     },
     {
       "job": "workload-0101",
@@ -3196,7 +3196,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 2,
-      "duration_ms": 120
+      "duration_ms": 158
     },
     {
       "job": "workload-0102",
@@ -3228,7 +3228,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 148
+      "duration_ms": 139
     },
     {
       "job": "workload-0103",
@@ -3260,7 +3260,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 138
+      "duration_ms": 207
     },
     {
       "job": "workload-0104",
@@ -3292,7 +3292,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 148
+      "duration_ms": 314
     },
     {
       "job": "workload-0105",
@@ -3324,7 +3324,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 160
+      "duration_ms": 193
     },
     {
       "job": "workload-0106",
@@ -3356,7 +3356,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 166
+      "duration_ms": 212
     },
     {
       "job": "workload-0107",
@@ -3388,7 +3388,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 209
+      "duration_ms": 222
     },
     {
       "job": "workload-0108",
@@ -3420,7 +3420,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 185
+      "duration_ms": 197
     },
     {
       "job": "workload-0109",
@@ -3452,7 +3452,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 230
+      "duration_ms": 215
     },
     {
       "job": "workload-0110",
@@ -3484,7 +3484,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 208
+      "duration_ms": 266
     },
     {
       "job": "workload-0111",
@@ -3516,7 +3516,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 2,
-      "duration_ms": 123
+      "duration_ms": 161
     },
     {
       "job": "workload-0112",
@@ -3548,7 +3548,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 163
+      "duration_ms": 139
     },
     {
       "job": "workload-0113",
@@ -3580,7 +3580,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 141
+      "duration_ms": 232
     },
     {
       "job": "workload-0114",
@@ -3612,7 +3612,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 149
+      "duration_ms": 270
     },
     {
       "job": "workload-0115",
@@ -3644,7 +3644,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 159
+      "duration_ms": 209
     },
     {
       "job": "workload-0116",
@@ -3676,7 +3676,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 170
+      "duration_ms": 212
     },
     {
       "job": "workload-0117",
@@ -3708,7 +3708,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 207
+      "duration_ms": 210
     },
     {
       "job": "workload-0118",
@@ -3740,7 +3740,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 195
+      "duration_ms": 206
     },
     {
       "job": "workload-0119",
@@ -3772,7 +3772,7 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 200
+      "duration_ms": 215
     },
     {
       "job": "workload-0120",
@@ -3804,11 +3804,11 @@
       ],
       "session": "deleted",
       "symptoms_total": 1,
-      "duration_ms": 212
+      "duration_ms": 228
     }
   ],
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:43:54Z",
+  "recorded": "2026-11-29T06:28:58Z",
   "settings": {
     "cache_mib": 0,
     "interval_seconds": 1,

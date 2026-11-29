@@ -131,7 +131,7 @@
         "job": "workload-0067",
         "match": "named_other_line",
         "root_file": "syslog/workload-0067/node-0067/syslog.log",
-        "root_line": 8,
+        "root_line": 7,
         "root_source": "syslog"
       },
       {
@@ -140,7 +140,7 @@
         "job": "workload-0068",
         "match": "named_other_line",
         "root_file": "syslog/workload-0068/node-0068/syslog.log",
-        "root_line": 4,
+        "root_line": 3,
         "root_source": "syslog"
       },
       {
@@ -281,5 +281,5 @@
   },
   "claim": "This server's own claims over the same run, beyond upstream's oracle.",
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:43:54Z"
+  "recorded": "2026-11-29T06:28:58Z"
 }

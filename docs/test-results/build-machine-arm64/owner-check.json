@@ -14,7 +14,7 @@
     "service_requests_seen": 0
   },
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:44:13Z",
+  "recorded": "2026-11-29T06:29:17Z",
   "squatter": {
     "connections_accepted": 0,
     "diagnose": {
@@ -28,7 +28,7 @@
     },
     "status": {
       "arguments": {},
-      "duration_ms": 2,
+      "duration_ms": 3,
       "is_error": false,
       "result": {
         "cache": {
@@ -67,10 +67,10 @@
             "blueprint-v0.1.0",
             "attribution-lib-v0.5.0"
           ],
-          "version": "9a8e23a-dirty"
+          "version": "b2563a4"
         },
         "service": {
-          "address": "127.0.0.1:44445",
+          "address": "127.0.0.1:45375",
           "compatible": false,
           "configured": true,
           "error_kind": "wrong_owner",

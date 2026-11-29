@@ -23,7 +23,7 @@
       "caveats": [
         "not_cached"
       ],
-      "duration_ms": 92,
+      "duration_ms": 108,
       "evidence_basis": "workload_logs_only",
       "evidence_status": "partial",
       "job": "gen-cancel-0001",
@@ -38,7 +38,7 @@
       "caveats": [
         "not_cached"
       ],
-      "duration_ms": 195,
+      "duration_ms": 205,
       "evidence_basis": "host_logs",
       "evidence_status": "complete",
       "job": "gen-hostile-0001",
@@ -55,7 +55,7 @@
         "not_cached",
         "pass_without_evidence"
       ],
-      "duration_ms": 82,
+      "duration_ms": 90,
       "evidence_basis": "scheduler_state_only",
       "evidence_status": "none",
       "job": "gen-nologs-0001",
@@ -71,7 +71,7 @@
         "catalog_entry_missing",
         "not_cached"
       ],
-      "duration_ms": 98,
+      "duration_ms": 107,
       "evidence_basis": "workload_logs_only",
       "evidence_status": "complete",
       "job": "gen-pass-0001",
@@ -83,7 +83,7 @@
     }
   ],
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:44:24Z",
+  "recorded": "2026-11-29T06:29:29Z",
   "service": {
     "creates": 5,
     "deletes": 5

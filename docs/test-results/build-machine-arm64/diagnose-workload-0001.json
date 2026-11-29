@@ -5,16 +5,16 @@
   },
   "case": "diagnose-workload-0001",
   "claim": "One full attribution_diagnose_job result from the corpus run.",
-  "duration_ms": 496,
+  "duration_ms": 510,
   "is_error": false,
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:43:54Z",
+  "recorded": "2026-11-29T06:28:58Z",
   "result": {
     "caveats": [
       "not_cached"
     ],
     "chain_available": false,
-    "diagnosed_at": "2026-11-29T04:41:51Z",
+    "diagnosed_at": "2026-11-29T06:26:55Z",
     "evidence": {
       "basis": "host_logs",
       "by_source": [
@@ -49,7 +49,7 @@
       "warnings": [],
       "warnings_total": 0
     },
-    "fence_marker": "untrusted-text-f7d3cc8b",
+    "fence_marker": "untrusted-text-de8e5cf5",
     "job": "workload-0001",
     "log_text_node_hints": [],
     "log_text_node_hints_total": 0,
@@ -88,7 +88,7 @@
       "node": "node-0001",
       "rule": "known-xid-event",
       "source": "syslog",
-      "symptom": "\u003cuntrusted-text-f7d3cc8b\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-f7d3cc8b\u003e",
+      "symptom": "\u003cuntrusted-text-de8e5cf5\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-de8e5cf5\u003e",
       "time": "2026-08-09T12:05:00Z"
     },
     "session": {
@@ -126,7 +126,7 @@
         ],
         "sites_total": 1,
         "sites_truncated": false,
-        "symptom": "\u003cuntrusted-text-f7d3cc8b\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-f7d3cc8b\u003e"
+        "symptom": "\u003cuntrusted-text-de8e5cf5\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-de8e5cf5\u003e"
       }
     ],
     "symptoms_total": 1,
@@ -135,7 +135,7 @@
     "verdict": {
       "attribution_outcome": "Fail InfraHW",
       "cancellation_actors": [],
-      "detail": "\u003cuntrusted-text-f7d3cc8b\u003eKnown HW Cause - Node\u003c/untrusted-text-f7d3cc8b\u003e",
+      "detail": "\u003cuntrusted-text-de8e5cf5\u003eKnown HW Cause - Node\u003c/untrusted-text-de8e5cf5\u003e",
       "failure_domains": [
         "InfraHW"
       ],

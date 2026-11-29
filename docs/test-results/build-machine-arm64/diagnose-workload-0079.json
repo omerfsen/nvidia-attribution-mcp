@@ -5,17 +5,17 @@
   },
   "case": "diagnose-workload-0079",
   "claim": "One full attribution_diagnose_job result from the corpus run.",
-  "duration_ms": 127,
+  "duration_ms": 136,
   "is_error": false,
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:43:54Z",
+  "recorded": "2026-11-29T06:28:58Z",
   "result": {
     "caveats": [
       "catalog_entry_missing",
       "not_cached"
     ],
     "chain_available": false,
-    "diagnosed_at": "2026-11-29T04:43:11Z",
+    "diagnosed_at": "2026-11-29T06:28:15Z",
     "evidence": {
       "basis": "workload_logs_only",
       "by_source": [
@@ -50,7 +50,7 @@
       "warnings": [],
       "warnings_total": 0
     },
-    "fence_marker": "untrusted-text-48757e29",
+    "fence_marker": "untrusted-text-841948ab",
     "job": "workload-0079",
     "log_text_node_hints": [
       "node-0079"
@@ -75,9 +75,9 @@
         "source": "applog"
       },
       "node": null,
-      "rule": "\u003cuntrusted-text-48757e29\u003elocal catastrophic error\u003c/untrusted-text-48757e29\u003e",
+      "rule": "\u003cuntrusted-text-841948ab\u003elocal catastrophic error\u003c/untrusted-text-841948ab\u003e",
       "source": "applog",
-      "symptom": "\u003cuntrusted-text-48757e29\u003elocal catastrophic error\u003c/untrusted-text-48757e29\u003e",
+      "symptom": "\u003cuntrusted-text-841948ab\u003elocal catastrophic error\u003c/untrusted-text-841948ab\u003e",
       "time": null
     },
     "session": {
@@ -107,7 +107,7 @@
             },
             "kind": "resourceless",
             "node": null,
-            "rule": "\u003cuntrusted-text-48757e29\u003elocal catastrophic error\u003c/untrusted-text-48757e29\u003e",
+            "rule": "\u003cuntrusted-text-841948ab\u003elocal catastrophic error\u003c/untrusted-text-841948ab\u003e",
             "source": "applog",
             "status": "bad",
             "time": null
@@ -115,7 +115,7 @@
         ],
         "sites_total": 1,
         "sites_truncated": false,
-        "symptom": "\u003cuntrusted-text-48757e29\u003elocal catastrophic error\u003c/untrusted-text-48757e29\u003e"
+        "symptom": "\u003cuntrusted-text-841948ab\u003elocal catastrophic error\u003c/untrusted-text-841948ab\u003e"
       }
     ],
     "symptoms_total": 1,
@@ -124,7 +124,7 @@
     "verdict": {
       "attribution_outcome": "Fail InfraHW",
       "cancellation_actors": [],
-      "detail": "\u003cuntrusted-text-48757e29\u003eNot Applicable\u003c/untrusted-text-48757e29\u003e",
+      "detail": "\u003cuntrusted-text-841948ab\u003eNot Applicable\u003c/untrusted-text-841948ab\u003e",
       "failure_domains": [
         "InfraHW"
       ],

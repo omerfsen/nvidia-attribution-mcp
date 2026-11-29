@@ -2,13 +2,13 @@
   "case": "owner-check-service-socket",
   "claim": "The binary in a container sharing the lab Service's network namespace (uid 65532, read-only, no capabilities): the owner check passes for the Service's uid 10001 and a diagnosis runs; for uid 0 it refuses with nothing sent.",
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:44:15Z",
+  "recorded": "2026-11-29T06:29:19Z",
   "service_uid_0": {
     "diagnose": {
       "arguments": {
         "job": "workload-0001"
       },
-      "duration_ms": 3,
+      "duration_ms": 2,
       "is_error": true,
       "message": "wrong_owner: the Service port is not held by the user ATTRIBUTION_MCP_SERVICE_UID names, so nothing was sent; check which process holds the port",
       "tool": "attribution_diagnose_job"
@@ -18,7 +18,7 @@
   "service_uid_10001": {
     "diagnose": {
       "attribution_outcome": "Fail InfraHW",
-      "duration_ms": 125,
+      "duration_ms": 134,
       "session": "deleted"
     },
     "service": {
@@ -66,7 +66,7 @@
             "blueprint-v0.1.0",
             "attribution-lib-v0.5.0"
           ],
-          "version": "9a8e23a-dirty"
+          "version": "b2563a4"
         },
         "service": {
           "address": "127.0.0.1:8000",

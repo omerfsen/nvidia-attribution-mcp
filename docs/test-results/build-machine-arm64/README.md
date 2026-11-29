@@ -1,8 +1,9 @@
 # Test results: build machine (arm64)
 
 Written by `make e2e` and `make evals`: the built server binary, spoken to over MCP on stdio as a client
-would, against the real lab Service. Real output from one run on 2026-11-28; the binary is commit `dd92161`
-(`summary.json`). `image.json` is written by `make e2e-image`, from the image built at commit `a92285f`. Each
+would, against the real lab Service. Real output from one run on 2026-11-29 from a clean tree; the binary is commit
+`b2563a4` (`summary.json`). `image.json` is written by `make e2e-image`, from the image built at the same
+commit. Each
 file's `machine` field is the run's `RESULTS_LABEL`.
 
 | | |

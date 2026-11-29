@@ -1458,3 +1458,49 @@ The review's own probe scripts, run against the rebuilt `nvidia-attribution-mcp:
   build arguments, and the pipelines are not edited here.
 - The release image is pushed before the arm64 build is scanned: the vendored pipeline's order, now stated
   in `docs/security.md`.
+
+## Step 7: Recheck fixes (2026-11-29)
+
+An independent recheck found the items below. Each was checked against the code first; all held. Every fix
+has a test that fails without it (checked by reverting the fix and running the test).
+
+### Fixes
+
+- **Batches and unbounded error replies.** A line starting with `[` bypassed the transport's
+  `callParamsError`, so a batch of one `tools/call` with undecodable params, padded to 1 MiB, got a 1 MiB
+  reply; so did a single `tools/list` with a bad cursor, on every negotiated version. A batch now gets one
+  fixed `-32600` error and runs nothing (batches left MCP at 2025-06-18), and every error reply over 1 KiB
+  is replaced by a fixed message with the SDK's code (`cancelAware.Write`). Tests:
+  `TestBatchesAreRefusedWithABoundedReply`, `TestEveryErrorReplyIsBounded`, `TestBoundErrorReplyKeepsTheCode`.
+- **Cache promotion.** `cache.get` made an entry the job's newest before diagnose decided to serve it, so a
+  lossy hit whose rerun was then refused moved `get_symptom_chain` and `cached_verdict` onto the lossy
+  verdict. `cache.serve` takes the "may be served" test and promotes only then.
+  `TestAHitThatIsNotServedLeavesTheNewest`.
+- **Chain refusals.** The cache-off and too-large branches each had no test of their own (the cache-off
+  test also took the too-large branch). `TestCacheOffChainBeforeAnyDiagnosis`, `TestTooLargeToCacheChain`.
+- **Memory limit wiring and cgroup v1.** Replacing `setMemoryLimit` in `run` with 0 passed every test. `run`
+  now reads through `readCgroupFile`, and `TestRunSetsTheMemoryLimit` checks `memory_limit_bytes` on the
+  started line and the heap limit. Under cgroup v1 there is no `memory.max`: `memory.limit_in_bytes` is read,
+  and its no-limit value (at or over 2^62) sets nothing. `TestMemoryLimitFollowsACgroupV1Limit`.
+- **Other wiring.** `TestRunPassesTheSettingsToTheReader` speaks MCP to `run` over pipes: a row without
+  `gpus_per_node` is a job only with the setting, and describe_job's totals follow `MAX_FILE_MIB=2` and
+  `MAX_JOB_MIB=3`. `TestADroppedLossReachesTheVerdict` checks `WarningsDroppedLoss` in `projectInput`.
+  Dead end: the first version of the pipe test hung when `run` returned early (a write to an unread
+  pipe); `run`'s goroutine now closes both pipes, and every read has a 30 s limit.
+- **Text.** The list_jobs description (it no longer lists the syslog directory; one Lstat per row node;
+  `partial` and `warnings`), the `cached_verdict` schema text, and the README's gitleaks gap. gitleaks
+  8.30.1 over the whole history was run in the recheck: `no leaks found` with `.gitleaks.toml`, one hit
+  (`lab/goldens/gen.py:46`, generic-api-key) without it, the allowlisted line.
+- **Memory headroom, recorded, not changed.** At `MAX_FILE_MIB=64` the syslog worst case peaked at 377-380
+  MiB of the manifest's 384 MiB in the recheck's runs (no OOM kill). `docs/security.md` lists it as an open
+  owner decision.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`, one heavy thing at a time)
+
+- `make lint`: `0 issues`. `make test`: every package passes. `make docs`: `docs/tools.{json,md}` changed
+  for the two descriptions only.
+- From a clean tree at `b2563a4`: `make e2e` (lab Service up) all 10 tests pass, 155.1 s; root lines of
+  three jobs moved by one line again, as recorded in step 4b. `make evals`: passes. `make lab-down`, then
+  `make e2e-image`: passes, 24.3 s. The results were set aside between runs so each build saw a clean tree;
+  every file now names `b2563a4`.
+- Not run: the race detector (`make test-race-amd64` takes about an hour under emulation).

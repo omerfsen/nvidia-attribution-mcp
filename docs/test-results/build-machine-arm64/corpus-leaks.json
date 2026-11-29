@@ -11,5 +11,5 @@
   },
   "claim": "Every session opened was deleted: the audit lines, a final DELETE of each ID, and the Service's own request counters.",
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-29T04:43:54Z"
+  "recorded": "2026-11-29T06:28:58Z"
 }
