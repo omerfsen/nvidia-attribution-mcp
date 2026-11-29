@@ -156,14 +156,23 @@ func clientConfig(s settings.Settings) svcclient.Config {
 // The share of the cgroup's memory limit given to the Go heap as its soft limit. The rest is
 // for the runtime, stacks and what the collector has not returned yet.
 const (
-	cgroupMemoryMax    = "/sys/fs/cgroup/memory.max"
+	cgroupMemoryMax = "/sys/fs/cgroup/memory.max"
+	// cgroupV1MemoryLimit is read when there is no cgroup v2 memory.max.
+	cgroupV1MemoryLimit = "/sys/fs/cgroup/memory/memory.limit_in_bytes"
+	// cgroupV1NoLimit and above is cgroup v1's "no limit": it writes the largest page-aligned
+	// int64 (9223372036854771712 on 4 KiB pages), never a real limit.
+	cgroupV1NoLimit    = int64(1) << 62
 	memoryLimitPercent = 85
 )
 
+// readCgroupFile reads the cgroup files; a test of run replaces it.
+var readCgroupFile = os.ReadFile
+
 // setMemoryLimit gives the Go heap a soft limit under the container's memory limit, so the
 // collector runs before the kernel kills the process: without one the heap may grow to
-// twice what the last diagnosis kept before it is collected. GOMEMLIMIT, when set, wins, and
-// with no cgroup limit nothing is set. It returns the limit set, 0 for none.
+// twice what the last diagnosis kept before it is collected. It reads cgroup v2's
+// memory.max, or cgroup v1's memory.limit_in_bytes when there is none. GOMEMLIMIT, when set,
+// wins, and with no cgroup limit nothing is set. It returns the limit set, 0 for none.
 func setMemoryLimit(environ []string, readFile func(string) ([]byte, error)) int64 {
 	for _, pair := range environ {
 		if strings.HasPrefix(pair, "GOMEMLIMIT=") {
@@ -171,20 +180,38 @@ func setMemoryLimit(environ []string, readFile func(string) ([]byte, error)) int
 		}
 	}
 
-	raw, err := readFile(cgroupMemoryMax)
-	if err != nil {
-		return 0
+	limit, ok := cgroupLimit(readFile, cgroupMemoryMax)
+	if !ok {
+		limit, ok = cgroupLimit(readFile, cgroupV1MemoryLimit)
+		if ok && limit >= cgroupV1NoLimit {
+			return 0
+		}
 	}
 
-	limit, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
-	if err != nil || limit <= 0 {
-		return 0 // "max": no limit
+	if !ok || limit <= 0 {
+		return 0 // "max", unreadable, or no cgroup: no limit
 	}
 
 	limit = limit / 100 * memoryLimitPercent
 	debug.SetMemoryLimit(limit)
 
 	return limit
+}
+
+// cgroupLimit reads one cgroup memory file. ok is false when the file cannot be read; a
+// value that is not a number (v2's "max") is 0.
+func cgroupLimit(readFile func(string) ([]byte, error), name string) (limit int64, ok bool) {
+	raw, err := readFile(name)
+	if err != nil {
+		return 0, false
+	}
+
+	limit, err = strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil {
+		return 0, true
+	}
+
+	return limit, true
 }
 
 func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCloser, stderr io.Writer) error {
@@ -211,7 +238,7 @@ func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCl
 		return err
 	}
 
-	memoryLimit := setMemoryLimit(environ, os.ReadFile)
+	memoryLimit := setMemoryLimit(environ, readCgroupFile)
 
 	root, err := logroot.Open(s.LogRoot, rootOptions(s))
 	if err != nil {
