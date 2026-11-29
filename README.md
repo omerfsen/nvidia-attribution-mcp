@@ -227,7 +227,6 @@ Nothing is retried.
   runtime there; see the build log for the last run.
 - **Docker's classic image store.** `make lab-build` reads the image's config digest from either store,
   but it has only been built on the containerd store.
-- **gitleaks 8.30.1**, the version CI pins: the allowlist was checked with 8.28.0.
 - **Evaluations by a model.** `make evals` checks the answers mechanically.
 - **Other MCP clients:** only the Go SDK's client has been used.
 

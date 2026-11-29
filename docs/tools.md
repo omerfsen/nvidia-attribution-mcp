@@ -239,7 +239,7 @@ present, `[]` when empty.
 
 ## attribution_list_jobs
 
-**List jobs.** List the valid jobs in the log root's contexts.json, 25 per page, ordered by id or by end time, optionally only one scheduler state or jobs with at least min_nodes nodes. Each job has its id (the job argument of the other tools), times, node count, how many applog files and bytes and how many syslog node directories are present, and the terminal_state of a cached diagnosis (null when none). Reads only contexts.json and one directory listing per job's applog and syslog directory; never file content, never the Service. Use attribution_describe_job for one job's files and attribution_diagnose_job for a verdict.
+**List jobs.** List the valid jobs in the log root's contexts.json, 25 per page, ordered by id or by end time, optionally only one scheduler state or jobs with at least min_nodes nodes. Each job has its id (the job argument of the other tools), times, node count, how many applog files and bytes and how many of its syslog node directories are present, partial and warnings when something could not be read, and cached_verdict: the diagnosis attribution_diagnose_job last returned (null when none, or when it was too large to cache). Reads only contexts.json, one listing of each job's applog directory with an Lstat per file, and one Lstat per row node under its syslog directory; never file content, never the Service. Use attribution_describe_job for one job's files and attribution_diagnose_job for a verdict.
 
 Annotations: `readOnlyHint` true, `destructiveHint` false, `idempotentHint` true, `openWorldHint` false.
 

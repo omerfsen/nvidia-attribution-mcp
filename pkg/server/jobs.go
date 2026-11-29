@@ -179,7 +179,8 @@ type SyslogGlance struct {
 	NodeDirsMissing int `json:"node_dirs_missing" jsonschema:"node directories that do not exist; one that exists but could not be checked is a warning instead"`
 }
 
-// CachedVerdict is the newest cached diagnosis of a job.
+// CachedVerdict is the diagnosis attribution_diagnose_job last returned for a job, while it is
+// cached.
 type CachedVerdict struct {
 	TerminalState string `json:"terminal_state"`
 	SubDomain     string `json:"sub_domain"`
@@ -189,7 +190,7 @@ type CachedVerdict struct {
 
 // JobSummary is one job in a list.
 type JobSummary struct {
-	CachedVerdict *CachedVerdict    `json:"cached_verdict" jsonschema:"the newest cached diagnosis; null when none"`
+	CachedVerdict *CachedVerdict    `json:"cached_verdict" jsonschema:"the diagnosis attribution_diagnose_job last returned, while cached; null when none or when that diagnosis was too large to cache"`
 	Job           string            `json:"job" jsonschema:"the id: the job argument of the other tools"`
 	JobID         string            `json:"job_id" jsonschema:"the directory name under applog/ and syslog/"`
 	AttemptID     string            `json:"attempt_id"`
