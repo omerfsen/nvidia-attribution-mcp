@@ -2,7 +2,7 @@
   "case": "owner-check-service-socket",
   "claim": "The binary in a container sharing the lab Service's network namespace (uid 65532, read-only, no capabilities): the owner check passes for the Service's uid 10001 and a diagnosis runs; for uid 0 it refuses with nothing sent.",
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-28T22:25:16Z",
+  "recorded": "2026-11-29T04:44:15Z",
   "service_uid_0": {
     "diagnose": {
       "arguments": {
@@ -66,7 +66,7 @@
             "blueprint-v0.1.0",
             "attribution-lib-v0.5.0"
           ],
-          "version": "dd92161"
+          "version": "9a8e23a-dirty"
         },
         "service": {
           "address": "127.0.0.1:8000",

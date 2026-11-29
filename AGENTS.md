@@ -70,7 +70,7 @@ make lab-build lab-up     # build and start the real Service from the pin (run l
 make e2e evals lab-down   # the binary against it; writes docs/test-results/<label>
 make e2e-image            # the image through deploy/service.sh and deploy/mcp.sh (lab-build first, not lab-up)
 make wire                 # the raw wire test alone, no Service needed
-make test-race-amd64      # the race detector under emulation, where the build machine's kernel cannot run it
+make test-race-amd64      # the race detector under emulation (3 GiB, one package at a time, about an hour)
 make scan                 # govulncheck, OSV, Trivy and mcp-scanner (the tools must be installed)
 ```
 
@@ -118,9 +118,13 @@ description that says what it reads and returns and when to use a sibling; `allT
 `deploy/mcp.sh` (`TestServerJSONRunsTheImageLikeTheManifest` checks that list).
 
 **A pin bump.** Change `lab/service/pin.env`, then `make lab-fetch docs goldens` (the Python venv first:
-`make goldens-setup`), update `internal/upstream/upstream.lock`, read what moved in every ported file, and
-rerun the e2e and evals. Update the version in the README, `docs/security.md` and `server.Instructions` if
-the API moved.
+`make goldens-setup`), update `internal/upstream/upstream.lock` (its `commit` and `tags` lines and the blobs),
+and the Go constants that carry the pin: `catalog.UpstreamCommit` (`pkg/catalog/catalog.go`),
+`svcclient.PinnedVersion` (`pkg/svcclient/client.go`, drives `version_skew`) and `upstreamTags`
+(`pkg/server/server.go`); `TestEveryCopyOfThePinAgrees` fails until all of them, and the parity goldens'
+`testdata/goldens/README.json`, match `pin.env`. Read what moved in every ported file, then rerun the e2e
+and evals (they hard-code the Service version 2.0.0) and update the version in the README and
+`docs/security.md` if the API moved.
 
 **A run flag in the manifest.** Change `deploy/mcp.sh` and `server.json` together (the test compares them
 flag by flag), then `make e2e-image`, which reads the result back from `docker inspect`.
@@ -135,7 +139,9 @@ flag by flag), then `make e2e-image`, which reads the result back from `docker i
   `go-binaries`; never edit them here, re-run cicd's `install.sh`; `.github/cicd/SOURCE` holds their hashes)
   and this repo's own `ci.yml`: lint, unit, generated files and scenario goldens on every PR; tools.json drift
   and the wire test on dependency PRs; the real-Service e2e, evals and image e2e on main, nightly and on PRs
-  that touch the log reader, the connector, the Service client, the verdict projector or the pin. Settings
+  that touch `cmd/`, the log reader, the connector (`pkg/entries`, `pkg/isotime`), `pkg/wire`, the Service
+  client, the verdict projector, `pkg/server`, the pin, the e2e suites, `testdata/` or the run scripts.
+  `ci.yml` pins golangci-lint v2.15.0; run `make lint GOLANGCI_LINT=<that version>` locally. Settings
   and every kill switch (`CI_ENABLED`, `E2E_SERVICE_ENABLED`) are in `.github/cicd/config`, read from the
   base commit.
 - After a release, record it in a `docs:` PR: the image digest in the README and `docs/security.md`, the

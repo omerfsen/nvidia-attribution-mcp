@@ -60,7 +60,7 @@ CI runs it on every PR and again on dependency PRs, with the raw wire test.
 |---|---|---|---|
 | Validate all tool inputs | MUST | Yes: enums, bounded integers and one patterned `job` that must be a row of `contexts.json` | `TestBadArgumentsNeverReachTheServiceOrDisk` |
 | Access controls | MUST | Yes: diagnose only with a Service configured, a loopback-only target, the socket-owner check, the log root through `os.Root` | `TestDiagnoseToolsNeedAService`, `TestConfigOnlyAcceptsLoopbackURLs`, `TestOwnerCheck`, `TestLogRootConfinement` |
-| Rate limit tool invocations | MUST | Yes: 10 per second, burst 20, for all tools; one diagnosis at a time and one per 10 s by default | `TestToolCallsAreRateLimited`, `TestSingleFlightRefusesNotQueues`, `TestDiagnoseInterval` |
+| Rate limit tool invocations | MUST | Yes: 10 per second, burst 20, for every call that reaches a tool (a `tools/call` whose params do not decode is answered by the transport with a fixed error and runs no tool); one diagnosis and one `describe_job` listing at a time; one diagnosis per 10 s by default | `TestToolCallsAreRateLimited`, `TestUndecodableCallParamsGetABoundedReply`, `TestSingleFlightRefusesNotQueues`, `TestDescribeListsOneJobAtATime`, `TestDiagnoseInterval`, `TestTheIntervalComesFromTheSetting` |
 | Sanitize tool outputs | MUST | Yes: no raw log text; Service text cleaned, capped and fenced; 64 KiB results | `TestServiceTextIsFenced`, `TestFenceCannotBeClosedFromInside`, `TestDiagnosisFitsTheCap` |
 | [Use stdio for a local server](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md) | SHOULD | Yes; the server has no listener | Not tested |
 | OAuth, token audience, sessions | | Do not apply: no HTTP transport | |
@@ -104,5 +104,5 @@ Details, and what was left out on purpose: [security.md](security.md).
 | Does the SDK support it? | [go-sdk releases](https://github.com/modelcontextprotocol/go-sdk/releases), then `go list -m -u github.com/modelcontextprotocol/go-sdk` |
 | Has `server.json` moved on? | [Registry reference](https://github.com/modelcontextprotocol/registry/tree/main/docs/reference/server-json) |
 | Has the tool guidance moved on? | [`tool-design.md`](https://github.com/anthropics/claude-plugins-official/blob/main/plugins/mcp-server-dev/skills/build-mcp-server/references/tool-design.md) |
-| Has upstream moved on? | Its release tags (`service-app-v*`, `blueprint-v*`); a pin bump changes `lab/service/pin.env`, then `make lab-fetch docs goldens` and the e2e |
+| Has upstream moved on? | Its release tags (`service-app-v*`, `blueprint-v*`); a pin bump changes `lab/service/pin.env` and the copies AGENTS.md lists (`TestEveryCopyOfThePinAgrees`), then `make lab-fetch docs goldens` and the e2e |
 | Does it still hold on the wire? | `make wire` |

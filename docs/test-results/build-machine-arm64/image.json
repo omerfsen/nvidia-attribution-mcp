@@ -11,12 +11,12 @@
     "deploy/service.sh",
     "deploy/mcp.sh"
   ],
-  "recorded": "2026-11-28T23:15:40Z",
+  "recorded": "2026-11-29T04:46:09Z",
   "representative_jobs": {
     "workload-0001": {
       "attribution_outcome": "Fail InfraHW",
       "caveats": [],
-      "duration_ms": 483,
+      "duration_ms": 409,
       "evidence_basis": "host_logs",
       "evidence_status": "complete",
       "expected_outcome": "Fail InfraHW",
@@ -34,7 +34,7 @@
     "workload-0004": {
       "attribution_outcome": "Fail InfraHW",
       "caveats": [],
-      "duration_ms": 118,
+      "duration_ms": 120,
       "evidence_basis": "host_logs",
       "evidence_status": "complete",
       "expected_outcome": "Fail InfraHW",
@@ -52,7 +52,7 @@
     "workload-0069": {
       "attribution_outcome": "Fail InfraHW",
       "caveats": [],
-      "duration_ms": 244,
+      "duration_ms": 229,
       "evidence_basis": "workload_logs_only",
       "evidence_status": "complete",
       "expected_outcome": "Fail InfraHW",
@@ -79,7 +79,7 @@
       "caveats": [
         "catalog_entry_missing"
       ],
-      "duration_ms": 150,
+      "duration_ms": 123,
       "evidence_basis": "workload_logs_only",
       "evidence_status": "complete",
       "expected_outcome": "Fail InfraHW",
@@ -97,7 +97,7 @@
     "workload-0101": {
       "attribution_outcome": "Fail InfraSW",
       "caveats": [],
-      "duration_ms": 114,
+      "duration_ms": 151,
       "evidence_basis": "host_logs",
       "evidence_status": "complete",
       "expected_outcome": "Fail InfraSW",
@@ -158,7 +158,7 @@
     },
     "status": {
       "arguments": {},
-      "duration_ms": 150,
+      "duration_ms": 151,
       "is_error": false,
       "result": {
         "cache": {
@@ -218,10 +218,10 @@
   },
   "server_image": {
     "architecture": "arm64",
-    "id": "sha256:62f3b566dac3067730bf8e005619340b6a761dbc804bf4afca67c6a214e0a0df",
+    "id": "sha256:78b76105af1974201972330f05caea9b0989a681737508fabbc826a75684c93d",
     "label": "io.github.omerfsen/nvidia-attribution-mcp",
     "name": "nvidia-attribution-mcp:local",
-    "size_bytes": "20330511"
+    "size_bytes": "20405871"
   },
   "service_counters": {
     "attributions": 5,
@@ -240,7 +240,7 @@
   "sigterm_while_busy": {
     "audit": {
       "bytes_sent": 17975915,
-      "duration_ms": 5951,
+      "duration_ms": 5862,
       "kind": "cancelled",
       "observations_failed": 0,
       "observations_sent": 2,
@@ -251,7 +251,7 @@
       "is_error": true,
       "message": "calling \"tools/call\": EOF"
     },
-    "exit_after_signal_ms": 5567,
+    "exit_after_signal_ms": 5467,
     "exit_code": 0,
     "job": {
       "nodes": 6,
@@ -265,13 +265,13 @@
       "delete_after_in_flight_observation_ms": 6,
       "delete_seconds": 0.006,
       "delete_status": 204,
-      "in_flight_observation_after_signal_ms": 5293,
+      "in_flight_observation_after_signal_ms": 5206,
       "observation_statuses": [
         201,
         201
       ]
     },
-    "signal_after_first_observation_ms": 552
+    "signal_after_first_observation_ms": 551
   },
-  "source_commit": "a92285f"
+  "source_commit": "9a8e23a-dirty"
 }

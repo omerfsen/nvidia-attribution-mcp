@@ -77,8 +77,9 @@ generated from the server.
 | `attribution_get_symptom_chain` | the cached diagnosis | The decision graph: the path from the root evidence to the outcome, 50 decision nodes per page |
 
 **Branch on `terminal_state` and `sub_domain`, and read `partial`, `caveats` and `evidence` before
-trusting a verdict.** A pass with `pass_without_evidence` is a pass with nothing to read, not a healthy
-job. No raw log text is returned: symptom names and the Service's reasons come fenced in
+trusting a verdict.** A pass with `pass_without_evidence` is not a healthy job: either there was nothing to
+read (`evidence.basis` is `scheduler_state_only`), or the evidence reached the Service only in part
+(`evidence.status` is not `complete`). No raw log text is returned: symptom names and the Service's reasons come fenced in
 `<untrusted-text-...>` markers, as data.
 
 Every argument is an enum, a bounded integer, or `job`, which must be a row of `contexts.json`. No
@@ -126,7 +127,12 @@ root.
 claude mcp add attribution -e ATTRIBUTION_MCP_LOG_ROOT=/srv/attribution-logs -- nvidia-attribution-mcp
 ```
 
-With diagnosis, against a Service on 127.0.0.1:8000 owned by uid 10001:
+With diagnosis, against a Service that listens on 127.0.0.1:8000 in this machine's own network namespace,
+as uid 10001 (a Service run natively on the host, or in a container with `--network=host --user 10001`).
+The Service as [deploy/service.sh](deploy/service.sh) runs it has no network at all, so only the image
+through [deploy/mcp.sh](deploy/mcp.sh), which joins its namespace, can reach it; the native binary then
+reports `not_running`. `make lab-up` publishes the lab Service through Docker's proxy, which runs as root,
+so it fails the owner check (`wrong_owner`) unless `ATTRIBUTION_MCP_SERVICE_UID` is unset:
 
 ```shell
 claude mcp add attribution -e ATTRIBUTION_MCP_LOG_ROOT=/srv/attribution-logs \
@@ -140,9 +146,13 @@ Other clients take the same command and environment in their MCP config:
   "env": { "ATTRIBUTION_MCP_LOG_ROOT": "/srv/attribution-logs" } } } }
 ```
 
-**The image and the permission manifest.** `docker.io/omerfsen/nvidia-attribution-mcp` will be published
-with the first release, for linux/amd64 and linux/arm64: one static binary on distroless, user 65532,
-about 20 MB. Build it locally with `make image` (`nvidia-attribution-mcp:local`). Run it only through
+**The image and the permission manifest.** `docker.io/omerfsen/nvidia-attribution-mcp` is published for
+linux/amd64 and linux/arm64, signed: a release as `X.Y.Z`, `X.Y` and `latest`, and every push to `main`
+that changes the code as `main` and `sha-<commit>`. Nothing is published yet. One static binary on
+distroless, user 65532, about 20 MB. An image built from `main` reports the release in `version.txt` in
+`--version`, `serverInfo` and the status tool (`0.0.0` before the first release), not its commit: the vendored
+docker pipeline passes no build arguments. Its `sha-<commit>` tag and `org.opencontainers.image.revision`
+label name the commit; the release binaries from a branch build are stamped with the commit instead. Build it locally with `make image` (`nvidia-attribution-mcp:local`). Run it only through
 [deploy/mcp.sh](deploy/mcp.sh), the permission manifest, which the image e2e runs as written. It joins the
 Service's network namespace, mounts the log root read-only, drops every capability and passes only the
 server's own settings:
@@ -184,16 +194,18 @@ one uvicorn worker.
 |---|---|---|
 | `ATTRIBUTION_MCP_LOG_ROOT` | required | The log root: an absolute directory, refused when it or `contexts.json` is group- or world-writable |
 | `ATTRIBUTION_MCP_SERVICE_URL` | off | `http://127.0.0.1:<port>` or `http://[::1]:<port>`, port 1024-65535, never a host name. When set, the two diagnose tools are registered |
-| `ATTRIBUTION_MCP_SERVICE_UID` | off | The uid that must own the Service's listening socket. Linux only |
+| `ATTRIBUTION_MCP_SERVICE_UID` | off | The uid that must own the Service's listening socket. Needs `ATTRIBUTION_MCP_SERVICE_URL`, and Linux: elsewhere it stops the server |
 | `ATTRIBUTION_MCP_GPUS_PER_NODE` | unset | 1-64, the rank width for rows without `gpus_per_node`; unset, such rows are refused |
 | `ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS` | `10` | 1-3600, between new diagnoses; cache hits do not count |
-| `ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS` | `60` | 10-600, each Service request |
-| `ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS` | `300` | 30-1800, a whole diagnosis |
-| `ATTRIBUTION_MCP_MAX_FILE_MIB` | `8` | 1-64, the tail window sent per file |
-| `ATTRIBUTION_MCP_MAX_JOB_MIB` | `64` | 1-512, the total sent per diagnosis |
+| `ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS` | `60` | 10-600, each Service request; must be shorter than the call timeout |
+| `ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS` | `300` | 30-1800, a whole diagnosis; must be longer than the request timeout |
+| `ATTRIBUTION_MCP_MAX_FILE_MIB` | `8` | 1-64, the tail window sent per file; must not be larger than the job total |
+| `ATTRIBUTION_MCP_MAX_JOB_MIB` | `64` | 1-512, the total sent per diagnosis; must not be smaller than the file window |
 | `ATTRIBUTION_MCP_CACHE_MIB` | `64` | 0-256, the verdict cache; 0 turns it off |
 
-A bad value, or an unknown name with the `ATTRIBUTION_MCP_` prefix, stops the server at start. All tool
+A bad value, a pair of values that breaks one of the rules above (a request timeout of 300 with the
+default call timeout of 300, or a job total under the default file window of 8), or an unknown name with
+the `ATTRIBUTION_MCP_` prefix, stops the server at start. All tool
 calls share a limit of 10 per second, burst 20. A second diagnosis while one runs is refused, not queued.
 Nothing is retried.
 
@@ -210,14 +222,22 @@ Nothing is retried.
 - **The published image and release binaries:** nothing is published yet.
 - **SIGKILL.** A killed server leaves its one session to the Service's expiry; not run.
 - **The race detector** cannot start on the build machine's kernel (47-bit address space); it runs in CI's
-  go-binaries pipeline on amd64 and under emulation with `make test-race-amd64`.
+  go-binaries pipeline on amd64 and under emulation with `make test-race-amd64` (about an hour, 3 GiB).
+  Under emulation the two tests that count memory skip, because a forced collection crashes the Go
+  runtime there; see the build log for the last run.
+- **Docker's classic image store.** `make lab-build` reads the image's config digest from either store,
+  but it has only been built on the containerd store.
+- **gitleaks 8.30.1**, the version CI pins: the allowlist was checked with 8.28.0.
 - **Evaluations by a model.** `make evals` checks the answers mechanically.
 - **Other MCP clients:** only the Go SDK's client has been used.
 
 ## Scans
 
-Every PR and every push to `main` runs govulncheck (`ci.yml`), OSV and gitleaks (`security.yml`) and Trivy
-on the dependencies and the image (`docker.yml`), Trivy with telemetry off. `make scan` runs govulncheck,
+Every PR and every push to `main` runs govulncheck (`ci.yml`) and OSV and gitleaks (`security.yml`). Trivy
+(`docker.yml`, telemetry off) scans the dependencies and the image on a PR, and the image on a push to
+`main`, but only when the change touches more than the paths `DOCKER_PATHS_IGNORE` lists in
+`.github/cicd/config` (docs, tests, lab, skills, testdata, deploy, Markdown): a change to those alone, such as
+`lab/goldens/requirements.txt` or `deploy/mcp.sh`, gets no Trivy run. `make scan` runs govulncheck,
 OSV, Trivy and Cisco `mcp-scanner` by hand (the tools must be installed). Run by hand on the build machine on
 2026-11-28:
 

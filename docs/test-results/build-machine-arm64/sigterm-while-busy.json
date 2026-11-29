@@ -2,7 +2,7 @@
   "audit": {
     "attributor_id_present": true,
     "bytes_sent": 17975915,
-    "duration_ms": 5778,
+    "duration_ms": 5810,
     "kind": "cancelled",
     "observations_failed": 0,
     "observations_sent": 2,
@@ -15,23 +15,23 @@
   },
   "case": "sigterm-while-busy",
   "claim": "SIGTERM while the Service ingested an 8 MiB observation: the observation in flight at the signal answered 201 after it (the shutdown grace; the audit counts no failed observation), no new one started, the DELETE went after that POST and answered 204, and the process exited.",
-  "exit_after_signal_ms": 5062,
+  "exit_after_signal_ms": 4961,
   "job": {
     "nodes": 6,
     "syslog_bytes_per_node": 8388608
   },
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-28T22:25:02Z",
+  "recorded": "2026-11-29T04:44:01Z",
   "second_call": {
     "is_error": true,
     "message": "busy: a diagnosis is already running and this server does not queue them; call again when it ends (attribution_service_status shows running)"
   },
   "server_debug_log": {
     "delete_after_in_flight_observation_ms": 6,
-    "delete_seconds": 0.007,
+    "delete_seconds": 0.006,
     "delete_status": 204,
-    "in_flight_observation_after_signal_ms": 5043,
-    "in_flight_observation_seconds": 5.52,
+    "in_flight_observation_after_signal_ms": 4949,
+    "in_flight_observation_seconds": 5.545,
     "observation_statuses": [
       201,
       201
@@ -45,5 +45,5 @@
     "observations_landed_after": 2,
     "observations_landed_at_signal": 1
   },
-  "signal_after_first_observation_ms": 610
+  "signal_after_first_observation_ms": 737
 }

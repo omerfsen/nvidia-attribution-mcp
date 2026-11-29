@@ -1276,3 +1276,185 @@ built from commit `a92285f`.
 - Not run: `make e2e` and `make evals` (no server code changed since step 4b), OSV and Trivy (not installed
   here), `make test-race-amd64` (a long emulated run on a shared machine), CI on GitHub (no remote), the
   amd64 image, a multi-platform build, any publish.
+
+## Step 6: Review fixes (2026-11-29)
+
+An independent review of the whole branch: findings each confirmed by a second reviewer against the code,
+most with a probe or a run of the real binary or image. Each fix below has a test that fails without it
+(checked by reverting or mutating the fix in place, then restoring it).
+
+### Memory under the manifest's 384 MiB
+
+- **Cited lines pinned every cited window** (confirmed). `EntryLines` returned substrings of the decoded
+  window, and the verdict input kept them until the projection: eight 8 MiB files of invalid bytes kept
+  191 MiB live for 288 bytes of text, and the third back-to-back diagnosis was OOM-killed in the image.
+  The text is now copied (`strings.Clone`). `TestEntryLinesDoNotPinTheWindow`: the heap grew 191 MiB
+  before, under 4 MiB after.
+- **No heap limit under the cgroup limit** (confirmed). Go let the heap reach twice what the last
+  diagnosis kept. The binary now sets a soft limit of 85% of `/sys/fs/cgroup/memory.max` (unless
+  `GOMEMLIMIT` is set; nothing with no cgroup limit), and logs it as `memory_limit_bytes`.
+  `TestMemoryLimitFollowsTheCgroup`.
+- **`MAX_FILE_MIB` at 64** (confirmed). The window, its decoded text (three bytes per invalid byte) and the
+  48 MiB observation are 304 MiB at the maximum; that now fits the 85% heap limit of 384 MiB (326 MiB),
+  which `TestTheLargestWindowFitsTheHeapLimit` reads from `deploy/mcp.sh`. The window is still decoded
+  whole: measuring the encoded size without the decoded text, or lowering the maximum, is left to the
+  owner (an earlier owner decision kept 64).
+- **`contexts.json` under 16 MiB cost up to 0.9 GiB** (confirmed). `ParseContexts` decoded the whole file
+  into one tree and applied the row cap after. It now reads rows one at a time into one reused buffer:
+  a row past 10,000 is only checked as JSON and counted, and a row over 2 MiB is skipped as
+  `row_too_large` before it is decoded. `TestContextsCostIsBoundedByARow`: the four shapes the review
+  used, at just under 16 MiB, allocate 6 to 48 MiB in all (the verifier measured 1021 MiB before). Two
+  `contexts` keys in the object form are now an error; before, the last one won.
+- **Parallel `describe_job` calls** (confirmed). Nothing bounded them; four inventories of a job at the
+  server's limits held 405 MiB. Inventories for `describe_job` now run one at a time; a call that waits
+  over 2 s is refused as `busy`. Each file keeps a small stamp instead of its `fs.FileInfo`.
+  `TestDescribeListsOneJobAtATime` (one at a time over 8 parallel calls, and the refusal). Not done: a
+  cap on the entries one listing reads, and a context into `Inventory`; a 400,000-entry directory still
+  costs about a CPU-second per call, now one call at a time.
+
+### Honest answers
+
+- **`list_jobs` showed unreadable directories as no logs** (three findings, confirmed). `Glance` threw its
+  warnings away. A refused, symlinked or not-a-directory job or node directory is now a warning (at most
+  two, then the mark) and sets the job's `partial`; node directories are checked by Lstat, one per row
+  node, so the 16,384-entry listing cap no longer counts present nodes as missing. `describe_job`'s row
+  repeats `partial`. `TestListJobsSaysWhatItCouldNotRead`, `TestListJobsWithWarningsFitsTheCap`.
+- **The `warnings_truncated` mark set `partial`** (confirmed). Past 256 warnings the mark counted as a loss.
+  The inventory now records whether a dropped warning was one (`LossKind`). `TestManyHarmlessWarningsAreNotPartial`,
+  `TestDroppedHarmlessWarningsAreNotALoss`, and two rows of `TestEvidenceStatusFollowsUpstream`.
+- **`too_many_files` was warned once per 193 files** (two findings, confirmed). Now once per directory with
+  the summed count. `TestTooManyFiles` asserts the single warning.
+- **The chain after a cache hit** (confirmed). A hit now makes that entry the job's newest, and a diagnosis
+  that could not be cached hides older ones. `TestChainFollowsTheDiagnosisLastReturned`, `TestCacheTTLAndBudget`.
+- **`no_cached_verdict` sent the model back to diagnose with the cache off** (two findings, confirmed). The
+  chain now answers `chain_unavailable` when the cache is off or the newest diagnosis was too large to
+  keep. `TestCacheOffMeansNoChain`.
+- **An oversized reply lost the demoted sites without saying so** (confirmed). The refetch now adds
+  `demoted_sites_unavailable`. `TestARefetchSaysTheDemotedSitesAreGone`.
+- **`evidence.basis` said `workload_logs_only` for a syslog-only diagnosis** (confirmed). With no bad host
+  site and no applog entry accepted it is now `host_logs_only`. A pass on both sources with no bad site
+  stays `workload_logs_only`, which the schema now defines. A row of `TestEvidenceStatusFollowsUpstream`.
+- **`pass_without_evidence` docs** (two findings, confirmed). The README and the skill said it means nothing
+  was read; it also covers a pass on partial evidence. Reworded, and `TestABadVerdictIsNeverAPass` now
+  tests that half.
+- **The verdict GET past the call deadline said `cancelled`** (confirmed). It is `not_responding`, as at the
+  other steps. `TestEveryRequestHasItsOwnTimeout`.
+- **A panic after create audited `not_created`** (confirmed). The handler now passes its own `Outcome` to
+  `Diagnose` and, on a panic, writes the real line before the panic guard. `TestAPanicAfterCreateIsAuditedWithItsSession`.
+- **The fence in the text block was `<untrusted-text-`** (confirmed). Results are written again without
+  HTML escaping. `TestServiceTextIsFenced` now reads the raw text block, and checks a marker per call.
+- **The cache promise with the Service down** (confirmed). The tool description, the `rate_limited` hint and
+  the skill now say a repeat needs the Service's version check. The order (version, then cache) is kept:
+  failing closed when the version is unknown is deliberate.
+- **`owner_check: unsupported` was never produced** (confirmed). Off Linux `ATTRIBUTION_MCP_SERVICE_UID`
+  now stops the server; the value is gone from the schema. `TestServiceUIDNeedsLinux`.
+- **The skill called `storage_full` a failure** (confirmed). It is a caveat; the skill now lists it and
+  `observation_not_processed` with the loss caveats, and adds `chain_unavailable`.
+
+### Shutdown and protocol
+
+- **SIGPIPE before the DELETE with `-d`** (confirmed). SIGPIPE is ignored, so a log line to a dead stderr
+  fails with EPIPE. `TestBrokenStderrDoesNotKillTheServer` runs the server in a child with stderr on a
+  pipe whose reader is gone: it died by `signal: broken pipe` before, exits 0 now.
+- **SIGHUP ended the process at once** (confirmed). It is now a shutdown like SIGTERM. `TestSIGHUPIsAShutdown`.
+- **Undecodable `tools/call` params bypassed every bound** (confirmed). go-sdk v1.8.0 answered them itself
+  with the whole params quoted (1,048,923 bytes for a 1 MiB argument). The transport now answers them with
+  a fixed `invalid_arguments` error. They still run no handler, so they are not rate limited or audited;
+  the docs say so. `TestUndecodableCallParamsGetABoundedReply`.
+- **`verdict.Wanted` was quadratic** (confirmed). Now a set. `TestWantedStaysLinear`: 160,000 positions
+  took 11.3 s before, 37 ms after.
+
+### Tests that could not see their control
+
+- The binary's wiring: `clientConfig` and `rootOptions` are now functions, and
+  `TestSettingsReachTheReaderAndTheClient` checks the owner uid, both caps and both timeouts; the started
+  line's `owner_check` reads the client that was built.
+- The limiters: `TestToolCallsAreRateLimited` checks rate 10 and burst 20 on the limiter `New` builds, and
+  both rate-limit tests now use a limiter with no refill, so they no longer depend on call speed (the
+  unmodified test failed 4 of 12 runs under emulation). `TestTheIntervalComesFromTheSetting`.
+- Reply caps for openapi.json and the observation reply, the fixed timeouts, the version cache period and
+  the setting maximums: `TestReplyCapsOfVersionAndObservation`, `TestDocumentedLimits`,
+  `TestVersionIsCachedFor60Seconds` (now steps to just before 60 s), `TestTimeoutMaximums`, and ports
+  1023 and 1000 in `TestConfigOnlyAcceptsLoopbackURLs`. Each was checked with the mutant the review named.
+  Not covered: that the dialer uses `ConnectTimeout` (a dialer with no timeout still passes).
+- `TestEverySettingRangeIsDocumented`: each range and default in the README, `--help` and `server.json`
+  comes from the settings package. The README now states the two rules between settings.
+- `TestEveryCopyOfThePinAgrees`: the Go constants, `upstream.lock` and the parity goldens against `pin.env`.
+
+### CI and packaging
+
+- **golangci-lint v2.15.0 failed the tagged tests** (confirmed: errcheck v1.30.0 checks a dropped receive
+  from a `chan error`). Both sites log the value now; v2.15.0 gives `0 issues`. The build machine's
+  `~/go/bin` copy is v2.14.0, so `make lint` was run with a v2.15.0 build.
+- **gitleaks** flagged an import line in `lab/goldens/gen.py` as a key (confirmed on 8.28.0). `.gitleaks.toml`
+  keeps the default rules and allows that line in that file only; gitleaks 8.28.0 over the whole history:
+  `no leaks found`, and the same line in another file is still reported. 8.30.1 (CI's) not run.
+- **The e2e path filter** now also covers `cmd/`, `pkg/isotime`, `pkg/wire`, `pkg/server` and `testdata/`.
+- **`make lab-build` on Docker's classic image store** read only the containerd store's log line. It now
+  takes `containerimage.config.digest` from the metadata file first (the moby exporter writes it) and
+  records `image_store` in `build.json`. Checked by feeding both metadata shapes to the same commands; not
+  built on a classic-store daemon.
+- **`deploy/mcp.sh` under bash < 4.4** (confirmed): an empty array under `set -u`. Run under the bash 3.2
+  image with a stub docker and no setting: before, `tunables[@]: unbound variable`; after, docker gets its
+  17 arguments.
+- Docs only: the README's native diagnosis line now says which Service setups it can reach; the image
+  section says `main` images exist and report `version.txt` (the vendored pipeline passes no build
+  arguments, so this is documented, not changed); `docs/security.md` gives the real scan order of a
+  release image, the nine linked modules, and the paths Trivy skips.
+- `docs/design.md` is committed, without the wording about how it was produced and without machine paths.
+
+### End to end, through the image (manifest flags, `--memory-swap=384m`, every setting at its default unless named)
+
+The review's own probe scripts, run against the rebuilt `nvidia-attribution-mcp:local` and a Service from
+`deploy/service.sh`:
+
+- Three back-to-back diagnoses of jobs with eight 8 MiB node syslog files of one cited Xid 79 line and
+  invalid-byte filler: each `fail`, 8 file_refs, cgroup `memory.peak` 90 MiB after all three, no OOM
+  (before: 242 MiB, 372 MiB, then OOM-killed).
+- `MAX_FILE_MIB=64`, `MAX_JOB_MIB=64`, three jobs of one 64 MiB applog file of `0xff`: each
+  `too_large_encoded`, `memory.peak` 333 MiB, no OOM (before: the second was OOM-killed). The margin is
+  small: 333 of 384 MiB.
+- A 16 MiB `contexts.json` of `[{"a":{}},...]`: starts, skipped `too_many_rows` 1,854,134 and
+  `unknown_key` 10,000, `memory.peak` 43 MiB (before: OOM-killed at start).
+- Five parallel `describe_job` calls on a job of 4096 nodes x 64 one-byte files: two answered, three
+  refused `busy`, `memory.peak` 129 MiB (before: OOM-killed).
+
+### Deviations
+
+- `describe_job` refuses after a 2 s wait instead of queueing without limit; a client running several at
+  once on large jobs sees `busy`.
+- `list_jobs` checks node directories by one Lstat per row node instead of reading `syslog/<job_id>`: up to
+  4096 Lstats per job, against at most 16,384 directory entries read before.
+
+### Tests run (build machine, `nice -n 10`, `-p 2`, one heavy thing at a time)
+
+- `make lint` with golangci-lint v2.15.0 (`GOLANGCI_LINT=`, a local build of CI's pin): `0 issues`, and
+  the tagged tests `0 issues`. `make test`: every package passes. `make docs scenarios`: regenerated;
+  `docs/tools.{json,md}` and three scenario goldens changed (the new `partial` and `warnings` per job, the
+  chain description, the new caveat), each read.
+- `make e2e` (lab Service up): all 10 tests pass, 154.7 s. The root lines of workload-0068 and 0069 moved
+  again between runs (5 to 4, 2 to 3), as recorded in step 4b: which of a symptom's lines the Service
+  names as root varies between runs. `make evals`: passes. `make e2e-image`: passes, 24.3 s.
+- `make test-race-amd64` (now `--memory=3g`, `GOMEMLIMIT=2000MiB`, one package at a time): every package
+  passed but two. `pkg/entries` died with `fatal error: found pointer to free object` in
+  `TestHostileWindowsStayBounded`, which forces a collection: the qemu collector crash the `GOGC=off`
+  comment names. The two memory-counting tests now skip under the race detector. `pkg/verdict` failed
+  `TestProjectionStaysLinear`'s 1 s budget (2.9 s under emulation); the budget is now 5 minutes under
+  race. Rerun of those two packages (`RACE_PKGS`): both pass (364 s, 167 s). `pkg/server` took 651 s and
+  stayed under the 3 GiB cap. The rest of the tree was not rerun after these two test-only changes.
+- gitleaks 8.28.0 (local image, `--network=none`) over the whole history: `no leaks found`.
+- shellcheck 0.10.0 on `deploy/mcp.sh`, `deploy/service.sh` and `lab/service/build.sh`: only the existing
+  SC1091 info for the sourced `pin.env`. actionlint not rerun.
+- Not run: CI on GitHub (no remote), gitleaks 8.30.1, `make lab-build` (on either image store), OSV and
+  Trivy, the amd64 image.
+
+### Not fixed
+
+- `MAX_FILE_MIB=64` still decodes the whole window; it fits the heap limit, with the margin above.
+- `listDir` reads every entry of a directory with no cap and does not follow a cancel.
+- A diagnose repeat while the Service is down is refused (the version is part of the cache key); only the
+  docs changed.
+- An image built from `main` reports `version.txt`, not its commit: the vendored docker pipeline passes no
+  build arguments, and the pipelines are not edited here.
+- The release image is pushed before the arm64 build is scanned: the vendored pipeline's order, now stated
+  in `docs/security.md`.

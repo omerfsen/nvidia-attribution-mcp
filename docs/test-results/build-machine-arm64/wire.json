@@ -10,7 +10,7 @@
       "serverInfo": {
         "name": "nvidia-attribution",
         "title": "NVIDIA Attribution",
-        "version": "dd92161"
+        "version": "9a8e23a-dirty"
       },
       "supportedVersions": [
         "2026-07-28",
@@ -42,5 +42,5 @@
   },
   "claim": "Raw JSON-RPC to the built binary on stdio, Service configured.",
   "machine": "build-machine-arm64",
-  "recorded": "2026-11-28T22:25:25Z"
+  "recorded": "2026-11-29T04:44:25Z"
 }
