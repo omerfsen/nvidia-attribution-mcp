@@ -23,19 +23,19 @@ import (
 	"syscall"
 )
 
-// ErrShutdown is the cancel cause for a server-wide stop: SIGTERM, SIGINT or stdin EOF. A
+// ErrShutdown is the cancel cause for a server-wide stop: SIGTERM, SIGINT, SIGHUP or stdin EOF. A
 // diagnosis cancelled with it gives an in-flight POST the longer shutdown grace.
 var ErrShutdown = errors.New("the server is shutting down")
 
-// WithShutdown returns a context that is cancelled with ErrShutdown on the first SIGTERM or
-// SIGINT. The handler is then removed, so a second signal ends the process at once. The go-sdk
+// WithShutdown returns a context that is cancelled with ErrShutdown on the first SIGTERM,
+// SIGINT or SIGHUP (the terminal of a terminal-based client closed). The handler is then removed, so a second signal ends the process at once. The go-sdk
 // does not cancel stdio handlers itself, so handlers must follow this context. stop releases
 // the handler and cancels the context.
 func WithShutdown(parent context.Context) (ctx context.Context, cancel context.CancelCauseFunc, stop func()) {
 	ctx, cancel = context.WithCancelCause(parent)
 
 	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 
 	done := make(chan struct{})
 

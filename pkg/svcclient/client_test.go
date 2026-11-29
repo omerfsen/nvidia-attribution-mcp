@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -60,7 +61,8 @@ func TestClientSendsOnlyTheSixRoutes(t *testing.T) {
 		defaultHandler(w, r, RouteAttribution)
 	})
 
-	client := f.client(t)
+	// A 16 MiB reply takes far longer than 300 ms under the race detector's emulation.
+	client := f.client(t, func(c *Config) { c.RequestTimeout, c.CallTimeout = 10*time.Minute, 20*time.Minute })
 	client.Status(context.Background())
 
 	_, err := client.Diagnose(context.Background(), twoObservations())
@@ -218,7 +220,8 @@ func TestRedirectsAreRefused(t *testing.T) {
 
 func TestNoCredentialHeaders(t *testing.T) {
 	f := newFake(t)
-	client := f.client(t)
+	// A 16 MiB reply takes far longer than 300 ms under the race detector's emulation.
+	client := f.client(t, func(c *Config) { c.RequestTimeout, c.CallTimeout = 10*time.Minute, 20*time.Minute })
 	client.Status(context.Background())
 
 	_, err := client.Diagnose(context.Background(), twoObservations())

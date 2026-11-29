@@ -302,7 +302,10 @@ func TestOversizedVerdictIsFetchedWithoutTheGraph(t *testing.T) {
 		_, _ = w.Write([]byte(`{"model_type":"AttributionResponseV2","small":true}`))
 	})
 
-	out, err := f.client(t).Diagnose(context.Background(), planOf(1))
+	// A 16 MiB reply takes far longer than 300 ms under the race detector's emulation.
+	slow := func(c *Config) { c.RequestTimeout, c.CallTimeout = 10*time.Minute, 20*time.Minute }
+
+	out, err := f.client(t, slow).Diagnose(context.Background(), planOf(1))
 	require.NoError(t, err)
 	assert.True(t, out.DecisionGraphUnavailable)
 	assert.JSONEq(t, `{"model_type":"AttributionResponseV2","small":true}`, string(out.Attribution))
@@ -313,7 +316,7 @@ func TestOversizedVerdictIsFetchedWithoutTheGraph(t *testing.T) {
 	f2 := newFake(t)
 	f2.on(RouteAttribution, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(big)) })
 
-	_, err = f2.client(t).Diagnose(context.Background(), planOf(1))
+	_, err = f2.client(t, slow).Diagnose(context.Background(), planOf(1))
 	assert.Equal(t, KindTooLarge, KindOf(err))
 	assert.Equal(t, 1, f2.count(RouteDelete))
 }
@@ -553,6 +556,18 @@ func TestEveryRequestHasItsOwnTimeout(t *testing.T) {
 	assert.Equal(t, SessionDeleted, out.Session)
 	assert.Less(t, time.Since(begin), 2*time.Second)
 
+	// The call deadline passing during the verdict GET is this server's own deadline too, not
+	// a cancel: it gets the same kind as during create or an observation.
+	for _, route := range []string{RouteCreate, RouteObservation, RouteAttribution} {
+		hanging := newFake(t)
+		hanging.on(route, hang)
+
+		_, err = hanging.client(t, func(c *Config) {
+			c.RequestTimeout, c.CallTimeout = 30*time.Second, 300*time.Millisecond
+		}).Diagnose(context.Background(), planOf(2))
+		assert.Equal(t, KindNotResponding, KindOf(err), "%s hangs past the call deadline", route)
+	}
+
 	// Status probes have their own 5 s bound (300 ms here).
 	f3 := newFake(t)
 	f3.on(RouteHealthz, hang)
@@ -607,10 +622,58 @@ func TestVersionIsCachedFor60Seconds(t *testing.T) {
 
 	assert.Equal(t, 1, f.count(RouteOpenAPI))
 
-	now = now.Add(VersionCache)
+	now = now.Add(VersionCache - time.Second)
 	_, err := client.Diagnose(context.Background(), planOf(1))
 	require.NoError(t, err)
+	assert.Equal(t, 1, f.count(RouteOpenAPI), "still cached just before 60 seconds")
+
+	now = now.Add(time.Second)
+	_, err = client.Diagnose(context.Background(), planOf(1))
+	require.NoError(t, err)
 	assert.Equal(t, 2, f.count(RouteOpenAPI))
+}
+
+// The fixed limits the docs state, as values: the tests above shorten most of them.
+func TestDocumentedLimits(t *testing.T) {
+	assert.Equal(t, 3050*time.Millisecond, ConnectTimeout)
+	assert.Equal(t, 5*time.Second, StatusTimeout)
+	assert.Equal(t, 5*time.Second, DeleteTimeout)
+	assert.Equal(t, 5*time.Second, CancelGrace)
+	assert.Equal(t, 10*time.Second, ShutdownGrace)
+	assert.Equal(t, 60*time.Second, VersionCache)
+	assert.Equal(t, 4<<10, MaxHealthzBytes)
+	assert.Equal(t, 1<<20, MaxOpenAPIBytes)
+	assert.Equal(t, 64<<10, MaxReplyBytes)
+	assert.Equal(t, 16<<20, MaxAttributionBytes)
+
+	// The defaults a Config without them gets, which is what the binary builds.
+	config := Config{Host: "127.0.0.1", Port: 1, RequestTimeout: time.Second, CallTimeout: time.Second}
+	config.fill()
+	assert.Equal(t, ConnectTimeout, config.ConnectTimeout)
+	assert.Equal(t, DeleteTimeout, config.DeleteTimeout)
+	assert.Equal(t, StatusTimeout, config.StatusTimeout)
+}
+
+// The openapi.json and observation reply caps: one byte over each is refused, and nothing
+// after it is sent on a refused version.
+func TestReplyCapsOfVersionAndObservation(t *testing.T) {
+	version := newFake(t)
+	version.on(RouteOpenAPI, status(http.StatusOK, `{"openapi":"3.1.0","info":{"version":"2.0.0"},"pad":"`+
+		strings.Repeat("x", MaxOpenAPIBytes)+`"}`))
+
+	_, err := version.client(t).Diagnose(context.Background(), planOf(1))
+	assert.Equal(t, KindTooLarge, KindOf(err))
+	assert.Zero(t, version.count(RouteCreate), "nothing is created after a version that does not fit")
+
+	observation := newFake(t)
+	observation.on(RouteObservation, status(http.StatusCreated, `{"observation_id":1,"ingest":{"accepted":1,`+
+		`"dropped":{}},"model_type":"ObservationResponseV2","pad":"`+strings.Repeat("x", MaxReplyBytes)+`"}`))
+
+	out, err := observation.client(t).Diagnose(context.Background(), planOf(1))
+	require.NoError(t, err)
+	require.Len(t, out.Observations, 1)
+	assert.Equal(t, ObservationFailed, out.Observations[0].State)
+	assert.Equal(t, KindBadResponse, out.Observations[0].Kind)
 }
 
 func TestStatus(t *testing.T) {
@@ -660,5 +723,21 @@ func TestNoRequestIsSentTwice(t *testing.T) {
 
 		_, _ = f.client(t).Diagnose(context.Background(), planOf(1))
 		assert.Equal(t, 1, f.count(route), route)
+	}
+}
+
+// SIGHUP (the terminal of a terminal-based client closed) is a shutdown like SIGTERM, not an
+// immediate exit that skips the DELETE.
+func TestSIGHUPIsAShutdown(t *testing.T) {
+	ctx, _, stop := WithShutdown(context.Background())
+	defer stop()
+
+	require.NoError(t, syscall.Kill(syscall.Getpid(), syscall.SIGHUP))
+
+	select {
+	case <-ctx.Done():
+		assert.ErrorIs(t, context.Cause(ctx), ErrShutdown)
+	case <-time.After(5 * time.Second):
+		t.Fatal("SIGHUP did not start the shutdown")
 	}
 }

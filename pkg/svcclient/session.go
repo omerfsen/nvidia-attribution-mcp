@@ -72,6 +72,9 @@ type Plan struct {
 	Next func(ctx context.Context) (Item, bool)
 	// Info is the encoded AttributorInfoV2.
 	Info []byte
+	// Outcome, when set, is filled in place of a new one, so a caller that recovers a panic
+	// still knows the session and its attributor ID.
+	Outcome *Outcome
 }
 
 // ObservationResult is the fate of one observation.
@@ -115,7 +118,12 @@ type Outcome struct {
 // a DELETE sent mid-ingest waits for that ingest while holding the Service's manager lock.
 // Then the DELETE is sent with its own 5 s timeout, whether or not the grace ran out.
 func (c *Client) Diagnose(ctx context.Context, plan Plan) (out *Outcome, err error) {
-	out = &Outcome{Session: SessionNotCreated, Observations: []ObservationResult{}}
+	out = plan.Outcome
+	if out == nil {
+		out = &Outcome{}
+	}
+
+	*out = Outcome{Session: SessionNotCreated, Observations: []ObservationResult{}}
 
 	call, cancelCall := context.WithTimeout(ctx, c.config.CallTimeout)
 	defer cancelCall()
@@ -177,7 +185,16 @@ func (c *Client) Diagnose(ctx context.Context, plan Plan) (out *Outcome, err err
 		return out, err
 	}
 
-	return out, c.attribution(requests, id, out)
+	if err := c.attribution(requests, id, out); err != nil {
+		// The call's deadline ends the grace context with a plain cancel: say what ended it.
+		if call.Err() != nil && KindOf(err) == KindCancelled {
+			return out, stopped(call)
+		}
+
+		return out, err
+	}
+
+	return out, nil
 }
 
 // stopped returns the error for a call that has ended, or nil.
