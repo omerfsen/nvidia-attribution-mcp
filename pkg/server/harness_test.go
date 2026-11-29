@@ -308,6 +308,8 @@ type harness struct {
 	audit   *syncBuffer
 	stop    context.CancelCauseFunc
 	dir     string
+	// deadline bounds each call: 60 s, or 30 minutes with setup.slow.
+	deadline time.Duration
 }
 
 type setup struct {
@@ -323,6 +325,9 @@ type setup struct {
 	cacheMiB int64
 	// cancelGrace and shutdownGrace replace svcclient's 5 s and 10 s when set.
 	cancelGrace, shutdownGrace time.Duration
+	// slow gives a test that moves tens of MiB minutes, not seconds, for each request, the
+	// whole diagnosis and the call: the race detector under amd64 emulation is that slow.
+	slow bool
 }
 
 // copyTree copies a directory, making directories 0755 and files 0644 whatever git or the
@@ -414,8 +419,13 @@ func start(t *testing.T, opts setup) *harness {
 	var client *svcclient.Client
 
 	if !opts.noService {
+		requestTimeout, callTimeout := 10*time.Second, 30*time.Second
+		if opts.slow {
+			requestTimeout, callTimeout = 10*time.Minute, 20*time.Minute
+		}
+
 		client, err = svcclient.New(svcclient.Config{
-			Host: "127.0.0.1", Port: fake.port(t), RequestTimeout: 10 * time.Second, CallTimeout: 30 * time.Second,
+			Host: "127.0.0.1", Port: fake.port(t), RequestTimeout: requestTimeout, CallTimeout: callTimeout,
 			UserAgent: "nvidia-attribution-mcp/test", CancelGrace: opts.cancelGrace, ShutdownGrace: opts.shutdownGrace,
 		})
 		require.NoError(t, err)
@@ -443,7 +453,13 @@ func start(t *testing.T, opts setup) *harness {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = session.Close() })
 
-	return &harness{server: server, session: session, fake: fake, root: root, audit: audit, stop: stop, dir: dir}
+	deadline := 60 * time.Second
+	if opts.slow {
+		deadline = 30 * time.Minute
+	}
+
+	return &harness{server: server, session: session, fake: fake, root: root, audit: audit, stop: stop, dir: dir,
+		deadline: deadline}
 }
 
 func (h *harness) call(t *testing.T, tool string, arguments map[string]any) *mcp.CallToolResult {
@@ -453,7 +469,7 @@ func (h *harness) call(t *testing.T, tool string, arguments map[string]any) *mcp
 		arguments = map[string]any{}
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), h.deadline)
 	defer cancel()
 
 	result, err := h.session.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: arguments})

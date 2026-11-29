@@ -76,6 +76,7 @@
           "job": "job-part",
           "job_id": "job-part",
           "node_count": 1,
+          "partial": true,
           "scheduler": "omitted",
           "scheduler_name": "",
           "start_time": "2026-08-06T18:00:00Z",
@@ -87,6 +88,7 @@
           "time_limit": null,
           "timezone": "UTC",
           "timezone_source": "derived",
+          "warnings": [],
           "workload_framework": "",
           "workload_type": "slurm"
         },

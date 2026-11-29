@@ -48,26 +48,38 @@ type cacheEntry struct {
 type cache struct {
 	now     func() time.Time
 	entries map[string]*cacheEntry
-	newest  map[string]string // job -> key of its newest diagnosis
-	order   []string          // keys, oldest first
-	budget  int64
-	bytes   int64
-	mu      sync.Mutex
+	newest  map[string]string // job -> key of the diagnosis attribution_diagnose_job last returned
+	// uncached holds jobs whose last returned diagnosis could not be kept (the cache is off, or
+	// the view was too large), so the chain tool says why there is no graph.
+	uncached map[string]bool
+	order    []string // keys, oldest first
+	budget   int64
+	bytes    int64
+	mu       sync.Mutex
 }
 
 func newCache(budget int64, now func() time.Time) *cache {
-	return &cache{budget: budget, now: now, entries: map[string]*cacheEntry{}, newest: map[string]string{}}
+	return &cache{
+		budget: budget, now: now, entries: map[string]*cacheEntry{}, newest: map[string]string{},
+		uncached: map[string]bool{},
+	}
 }
 
-// put stores a diagnosis under key. It reports false when the cache is off or the view is
-// over MaxCachedViewSize.
+// put stores a diagnosis under key and makes it the job's newest. It reports false when the
+// cache is off or the view is over MaxCachedViewSize; the job then has no newest, so the
+// chain tool never shows an older diagnosis than the one just returned.
 func (c *cache) put(key string, d *Diagnosis) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if c.budget <= 0 || d.Size > MaxCachedViewSize || d.Size > c.budget {
+		delete(c.newest, d.Job)
+		c.uncached[d.Job] = true
+
 		return false
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	delete(c.uncached, d.Job)
 
 	c.expire()
 	c.remove(key)
@@ -84,7 +96,8 @@ func (c *cache) put(key string, d *Diagnosis) bool {
 	return true
 }
 
-// get returns the diagnosis cached under key, if it is fresh.
+// get returns the diagnosis cached under key, if it is fresh. A hit is what
+// attribution_diagnose_job returns, so it becomes the job's newest.
 func (c *cache) get(key string) (*Diagnosis, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -96,28 +109,39 @@ func (c *cache) get(key string) (*Diagnosis, bool) {
 		return nil, false
 	}
 
+	c.newest[entry.diagnosis.Job] = key
+	delete(c.uncached, entry.diagnosis.Job)
+
 	return entry.diagnosis, true
 }
 
-// latest returns the newest fresh diagnosis of a job.
-func (c *cache) latest(job string) (*Diagnosis, bool) {
+// latest returns the fresh diagnosis attribution_diagnose_job last returned for a job.
+// uncached is true when that diagnosis was returned but could not be kept.
+func (c *cache) latest(job string) (d *Diagnosis, ok, uncached bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
 	c.expire()
 
+	if c.uncached[job] {
+		return nil, false, true
+	}
+
 	key, ok := c.newest[job]
 	if !ok {
-		return nil, false
+		return nil, false, false
 	}
 
 	entry, ok := c.entries[key]
 	if !ok {
-		return nil, false
+		return nil, false, false
 	}
 
-	return entry.diagnosis, true
+	return entry.diagnosis, true, false
 }
+
+// off reports a cache that keeps nothing.
+func (c *cache) off() bool { return c.budget <= 0 }
 
 func (c *cache) stats() (entries int, bytes int64) {
 	c.mu.Lock()

@@ -62,5 +62,5 @@ exec docker run --rm -i \
 	--mount=type=bind,src="$root",dst=/logs,readonly \
 	-e ATTRIBUTION_MCP_SERVICE_URL=http://127.0.0.1:8000 \
 	-e ATTRIBUTION_MCP_SERVICE_UID=10001 \
-	"${tunables[@]}" \
+	${tunables[@]+"${tunables[@]}"} \
 	"$image" "$@"

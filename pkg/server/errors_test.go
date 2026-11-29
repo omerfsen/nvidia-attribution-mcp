@@ -18,6 +18,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -116,6 +117,28 @@ func TestUnloggedDiagnoseCallsGetTheRightOutcome(t *testing.T) {
 	require.Len(t, lines, 1)
 	assert.Equal(t, "failed", lines[0]["outcome"])
 	assert.Equal(t, kindUnexpected, lines[0]["kind"])
+}
+
+// readPanicRoot panics when a window is read, after the session was created.
+type readPanicRoot struct{ LogRoot }
+
+func (readPanicRoot) ReadWindow(*logroot.File) ([]byte, error) { panic("a bug") }
+
+// A panic after the session exists still writes the audit line of that session: its full
+// attributor ID and that it was deleted, never not_created with no ID.
+func TestAPanicAfterCreateIsAuditedWithItsSession(t *testing.T) {
+	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	h.server.root = readPanicRoot{LogRoot: h.root}
+
+	assert.Equal(t, kindUnexpected, errorKind(t, h.call(t, diagnoseToolName, map[string]any{"job": "job-xid"})))
+	assert.Contains(t, h.fake.routes(), "DELETE /v2/attributor/{id}")
+
+	lines := h.audit.lines(t)
+	require.Len(t, lines, 1)
+	assert.Equal(t, "failed", lines[0]["outcome"])
+	assert.Equal(t, kindUnexpected, lines[0]["kind"])
+	assert.Equal(t, "deleted", lines[0]["session"])
+	assert.NotEmpty(t, lines[0]["attributor_id"])
 }
 
 // rawStdio is a session over this server's StdioTransport driven line by line.
@@ -238,4 +261,28 @@ func TestACancelledRequestGetsNoReply(t *testing.T) {
 	assert.InDelta(t, 3, idOf(t, raw.next(t)), 0, "the next line answers the ping, not the cancelled call")
 	raw.send(t, `{"jsonrpc":"2.0","id":4,"method":"ping"}`)
 	assert.InDelta(t, 4, idOf(t, raw.next(t)), 0, "no reply to the cancelled call")
+}
+
+// A tools/call whose params do not decode (a name that is not a string, a _meta that is not
+// an object) gets a fixed, bounded reply: the SDK would quote the whole params back, as large
+// as the 16 MiB line, before any limit or bound runs. The session goes on.
+func TestUndecodableCallParamsGetABoundedReply(t *testing.T) {
+	raw := connectRaw(t, start(t, setup{noService: true}))
+
+	for id, params := range []string{
+		`{"name":5,"arguments":{"job":"` + strings.Repeat("A", 1<<20) + `"}}`,
+		`{"name":"attribution_list_jobs","_meta":7}`,
+		`{"name":["attribution_list_jobs"]}`,
+	} {
+		raw.send(t, fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":%s}`, id+10, params))
+
+		reply := raw.next(t)
+		assert.LessOrEqual(t, len(reply), maxErrorBytes, "params %d", id)
+		assert.Contains(t, reply, fmt.Sprintf(`"id":%d`, id+10))
+		assert.Contains(t, reply, `"code":-32602`)
+		assert.Contains(t, reply, "invalid_arguments: ")
+	}
+
+	raw.send(t, `{"jsonrpc":"2.0","id":20,"method":"tools/call","params":{"name":"attribution_list_jobs"}}`)
+	assert.Contains(t, raw.next(t), `"id":20,"result"`, "a good call still runs")
 }

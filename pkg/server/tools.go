@@ -230,7 +230,9 @@ func (s *Server) register() {
 			"log text is returned. It reads the job's files and creates and deletes one Service session; it " +
 			"changes no file. A repeat within 30 minutes over unchanged files is served from the cache, unless " +
 			"that verdict lost evidence to the Service (caveat observations_failed, observation_not_processed " +
-			"or storage_full): then it runs again. One " +
+			"or storage_full): then it runs again. The Service's version is part of the cache key, so a repeat " +
+			"still needs the Service to answer its version check (cached for 60 seconds); while it is down, " +
+			"attribution_get_symptom_chain still reads the cached diagnosis. One " +
 			"diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at " +
 			"64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are " +
 			"trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use " +
@@ -256,13 +258,16 @@ func (s *Server) register() {
 			Title:        "Get the symptom chain",
 			ReadOnlyHint: true, DestructiveHint: pointer(false), IdempotentHint: true, OpenWorldHint: pointer(false),
 		},
-		Description: "Show the decision graph of the newest cached diagnosis of a job: path_to_outcome, the " +
+		Description: "Show the decision graph of the diagnosis attribution_diagnose_job last returned for a job " +
+			"(fresh or from the cache): path_to_outcome, the " +
 			"node indexes from the root evidence to the OUTCOME node; then 50 decision nodes per page, " +
 			"optionally from one pipeline stage only, each with its stage, action (CREATED, MATCHED, REMOVED, " +
 			"PRUNED), fenced symptom and reason, rule, node, time and file_ref; the edges between node " +
 			"indexes; and counts per stage. A symptom the pipeline pruned shows here and not in the diagnosis. " +
 			"Reads only the cache: it sends nothing and reads no file. With no diagnosis of the job in the last " +
-			"30 minutes it fails with no_cached_verdict; run attribution_diagnose_job first.",
+			"30 minutes it fails with no_cached_verdict; run attribution_diagnose_job first. With the cache off " +
+			"(ATTRIBUTION_MCP_CACHE_MIB=0), or when that diagnosis was too large to cache (caveat not_cached), " +
+			"it fails with chain_unavailable, and diagnosing again will not help.",
 	}
 	chainTool.InputSchema = schemaFor[ChainInput](func(properties map[string]*jsonschema.Schema) {
 		jobArgument(properties["job"])

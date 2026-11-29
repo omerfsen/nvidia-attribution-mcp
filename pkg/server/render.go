@@ -155,7 +155,7 @@ type SourceOut struct {
 // EvidenceOut says how much evidence reached the Service.
 type EvidenceOut struct {
 	Status        string            `json:"status" jsonschema:"complete, partial or none, as upstream's evidence status. It is not the top-level partial: a requested source with no files at all makes this partial while partial stays false, since nothing this server had was lost"`
-	Basis         string            `json:"basis" jsonschema:"host_logs, workload_logs_only or scheduler_state_only (no entry was accepted)"`
+	Basis         string            `json:"basis" jsonschema:"host_logs (a bad host-log site backs the root symptom or a responsible node), workload_logs_only (no bad host-log site backs it and workload log entries were read), host_logs_only (no bad host-log site backs it and only host logs were read) or scheduler_state_only (no entry was accepted)"`
 	Sources       []SourceOut       `json:"by_source"`
 	Warnings      []verdict.Warning `json:"warnings" jsonschema:"what was skipped, cut, not sent or not read, by resource and kind: at most 50, then a warnings_truncated mark when more were left out"`
 	WarningsTotal int               `json:"warnings_total" jsonschema:"every warning, those left out included; the mark is not counted"`
@@ -434,8 +434,18 @@ func (s *Server) handleChain(_ context.Context, _ *mcp.CallToolRequest, in Chain
 		return nil, nil, err
 	}
 
-	d, ok := s.cache.latest(in.Job)
-	if !ok {
+	d, ok, uncached := s.cache.latest(in.Job)
+
+	switch {
+	case s.cache.off():
+		return nil, nil, refuse("chain_unavailable", "the verdict cache is off (ATTRIBUTION_MCP_CACHE_MIB=0), so "+
+			"no decision graph is kept and running attribution_diagnose_job again will not help; its result "+
+			"already carries the verdict")
+	case uncached:
+		return nil, nil, refuse("chain_unavailable", "the diagnosis attribution_diagnose_job last returned for this "+
+			"job was too large to cache (caveat not_cached), so its decision graph is not kept; running it again "+
+			"will not help")
+	case !ok:
 		return nil, nil, refuse("no_cached_verdict", "no diagnosis of this job in the last 30 minutes is cached; "+
 			"run attribution_diagnose_job first")
 	}

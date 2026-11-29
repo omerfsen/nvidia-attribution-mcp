@@ -36,7 +36,7 @@ type ServiceStatus struct {
 	Transport   string `json:"transport" jsonschema:"tcp (loopback), or none when no Service is configured"`
 	Address     string `json:"address" jsonschema:"the configured loopback address; empty when none"`
 	Version     string `json:"version" jsonschema:"openapi.json info.version; empty when unknown"`
-	OwnerCheck  string `json:"owner_check" jsonschema:"off, passed, failed, not_checked (nothing listened, so there was no owner to check) or unsupported"`
+	OwnerCheck  string `json:"owner_check" jsonschema:"off (ATTRIBUTION_MCP_SERVICE_UID is not set), passed, failed, or not_checked (nothing listened, so there was no owner to check)"`
 	ErrorKind   string `json:"error_kind" jsonschema:"why a probe failed; empty when none did"`
 	NextStep    string `json:"next_step" jsonschema:"what to do about error_kind; empty when none"`
 	Configured  bool   `json:"configured"`
@@ -175,8 +175,8 @@ type ApplogGlance struct {
 
 // SyslogGlance counts a job's syslog node directories.
 type SyslogGlance struct {
-	NodeDirsPresent int `json:"node_dirs_present"`
-	NodeDirsMissing int `json:"node_dirs_missing"`
+	NodeDirsPresent int `json:"node_dirs_present" jsonschema:"node directories that exist as directories; attribution_describe_job says whether each can be read"`
+	NodeDirsMissing int `json:"node_dirs_missing" jsonschema:"node directories that do not exist; one that exists but could not be checked is a warning instead"`
 }
 
 // CachedVerdict is the newest cached diagnosis of a job.
@@ -189,18 +189,20 @@ type CachedVerdict struct {
 
 // JobSummary is one job in a list.
 type JobSummary struct {
-	CachedVerdict *CachedVerdict `json:"cached_verdict" jsonschema:"the newest cached diagnosis; null when none"`
-	Job           string         `json:"job" jsonschema:"the id: the job argument of the other tools"`
-	JobID         string         `json:"job_id" jsonschema:"the directory name under applog/ and syslog/"`
-	AttemptID     string         `json:"attempt_id"`
-	State         string         `json:"state" jsonschema:"the scheduler state as contexts.json writes it"`
-	StartTime     string         `json:"start_time"`
-	EndTime       string         `json:"end_time"`
-	Timezone      string         `json:"timezone"`
-	Syslog        SyslogGlance   `json:"syslog"`
-	Applog        ApplogGlance   `json:"applog"`
-	NodeCount     int            `json:"node_count"`
-	GPUsPerNode   int            `json:"gpus_per_node"`
+	CachedVerdict *CachedVerdict    `json:"cached_verdict" jsonschema:"the newest cached diagnosis; null when none"`
+	Job           string            `json:"job" jsonschema:"the id: the job argument of the other tools"`
+	JobID         string            `json:"job_id" jsonschema:"the directory name under applog/ and syslog/"`
+	AttemptID     string            `json:"attempt_id"`
+	State         string            `json:"state" jsonschema:"the scheduler state as contexts.json writes it"`
+	StartTime     string            `json:"start_time"`
+	EndTime       string            `json:"end_time"`
+	Timezone      string            `json:"timezone"`
+	Syslog        SyslogGlance      `json:"syslog"`
+	Warnings      []logroot.Warning `json:"warnings" jsonschema:"what attribution_list_jobs could not read in the job's directories (a directory refused, a symlink, not a directory), by resource and kind: at most 2, then a warnings_truncated mark. Empty files and writable directories are left out. Always [] in attribution_describe_job's row, whose top-level warnings list every warning"`
+	Applog        ApplogGlance      `json:"applog"`
+	NodeCount     int               `json:"node_count"`
+	GPUsPerNode   int               `json:"gpus_per_node"`
+	Partial       bool              `json:"partial" jsonschema:"something in the job's directories could not be read, so applog and syslog count less than the job's logs: never read zeros here as no logs"`
 }
 
 // ListJobsOutput is attribution_list_jobs's result.
@@ -240,15 +242,17 @@ func (s *Server) summary(row *logroot.Row, glance bool) JobSummary {
 	out := JobSummary{
 		Job: row.ID, JobID: row.JobID, AttemptID: row.AttemptID, State: row.State, StartTime: formatTime(row.Start),
 		EndTime: formatTime(row.End), Timezone: row.Timezone, NodeCount: len(row.Nodes), GPUsPerNode: row.GPUsPerNode,
+		Warnings: []logroot.Warning{},
 	}
 
 	if glance {
 		g := s.root.Glance(row)
 		out.Applog = ApplogGlance{Files: g.ApplogFiles, Bytes: g.ApplogBytes}
 		out.Syslog = SyslogGlance{NodeDirsPresent: g.NodeDirsPresent, NodeDirsMissing: g.NodeDirsMissing}
+		out.Warnings, out.Partial = g.Warnings, g.Partial
 	}
 
-	if d, ok := s.cache.latest(row.ID); ok {
+	if d, ok, _ := s.cache.latest(row.ID); ok {
 		out.CachedVerdict = &CachedVerdict{
 			TerminalState: d.View.TerminalState, SubDomain: d.View.SubDomain, Partial: d.View.Partial,
 			AgeSeconds: int(s.config.Now().Sub(d.At).Seconds()),
@@ -426,12 +430,29 @@ func capWarnings(warnings []logroot.Warning) []logroot.Warning {
 	return out
 }
 
-func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in DescribeJobInput) (
+// describeWait is how long a describe_job call waits for the one running before it is
+// refused as busy.
+var describeWait = 2 * time.Second
+
+func (s *Server) handleDescribeJob(ctx context.Context, _ *mcp.CallToolRequest, in DescribeJobInput) (
 	*mcp.CallToolResult, *DescribeOutput, error,
 ) {
 	row, err := s.job(in.Job)
 	if err != nil {
 		return nil, nil, err
+	}
+
+	wait := time.NewTimer(describeWait)
+	defer wait.Stop()
+
+	select {
+	case s.describing <- struct{}{}:
+		defer func() { <-s.describing }()
+	case <-wait.C:
+		return nil, nil, refuse("busy", "another attribution_describe_job is still listing a large job and "+
+			"this server lists one at a time; call again in a few seconds")
+	case <-ctx.Done():
+		return nil, nil, refuse(string(svcclient.KindCancelled), svcclient.Hint(svcclient.KindCancelled))
 	}
 
 	inv := s.root.Inventory(row, logroot.Sources{Applog: true, Syslog: true})
@@ -505,12 +526,12 @@ func (s *Server) handleDescribeJob(_ context.Context, _ *mcp.CallToolRequest, in
 		out.PredictedEvidence = "no_logs"
 	}
 
-	for _, w := range inv.Warnings {
-		// A writable directory is reported, not refused; upstream skips empty files too.
-		if w.Kind != logroot.KindWritableDir && w.Kind != logroot.KindEmpty {
-			out.Partial = true
-		}
-	}
+	// A writable directory is reported, not refused, and upstream skips empty files too; past
+	// the warning bound, the mark alone is no loss.
+	out.Partial = inv.Partial()
+	// The row's own fields are attribution_list_jobs's: here the top-level warnings list
+	// everything, so the row only repeats partial.
+	out.Job.Partial = out.Partial
 
 	fitDescribe(out)
 

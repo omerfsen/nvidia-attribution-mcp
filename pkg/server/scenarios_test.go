@@ -291,7 +291,7 @@ func TestViewsAgree(t *testing.T) {
 
 				// A verdict that lost evidence to the Service is never served from the cache:
 				// render the cached one the way a cache hit does.
-				if cached, ok := h.server.cache.latest(row.ID); ok && lostToService(cached.View) {
+				if cached, ok, _ := h.server.cache.latest(row.ID); ok && lostToService(cached.View) {
 					out, err := h.server.renderDiagnosis(cached, arguments, SessionOut{Cached: true}, true)
 					require.NoError(t, err)
 

@@ -24,7 +24,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
 	"runtime/debug"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 	_ "time/tzdata" // IANA zones for contexts.json timezones, also on distroless
 
@@ -136,6 +140,53 @@ func buildVersion() string {
 	return version
 }
 
+// rootOptions is what the log root reader gets from the settings.
+func rootOptions(s settings.Settings) logroot.Options {
+	return logroot.Options{DefaultGPUsPerNode: s.GPUsPerNode, MaxFileBytes: s.MaxFileBytes, MaxJobBytes: s.MaxJobBytes}
+}
+
+// clientConfig is what the Service client gets from the settings.
+func clientConfig(s settings.Settings) svcclient.Config {
+	return svcclient.Config{
+		Host: s.ServiceHost, Port: s.ServicePort, OwnerUID: s.ServiceUID, RequestTimeout: s.RequestTimeout,
+		CallTimeout: s.CallTimeout, UserAgent: "nvidia-attribution-mcp/" + buildVersion(),
+	}
+}
+
+// The share of the cgroup's memory limit given to the Go heap as its soft limit. The rest is
+// for the runtime, stacks and what the collector has not returned yet.
+const (
+	cgroupMemoryMax    = "/sys/fs/cgroup/memory.max"
+	memoryLimitPercent = 85
+)
+
+// setMemoryLimit gives the Go heap a soft limit under the container's memory limit, so the
+// collector runs before the kernel kills the process: without one the heap may grow to
+// twice what the last diagnosis kept before it is collected. GOMEMLIMIT, when set, wins, and
+// with no cgroup limit nothing is set. It returns the limit set, 0 for none.
+func setMemoryLimit(environ []string, readFile func(string) ([]byte, error)) int64 {
+	for _, pair := range environ {
+		if strings.HasPrefix(pair, "GOMEMLIMIT=") {
+			return 0
+		}
+	}
+
+	raw, err := readFile(cgroupMemoryMax)
+	if err != nil {
+		return 0
+	}
+
+	limit, err := strconv.ParseInt(strings.TrimSpace(string(raw)), 10, 64)
+	if err != nil || limit <= 0 {
+		return 0 // "max": no limit
+	}
+
+	limit = limit / 100 * memoryLimitPercent
+	debug.SetMemoryLimit(limit)
+
+	return limit
+}
+
 func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCloser, stderr io.Writer) error {
 	level := slog.LevelInfo
 	if debugLog {
@@ -146,6 +197,11 @@ func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCl
 	logger := slog.New(slog.NewJSONHandler(stderr, &slog.HandlerOptions{Level: level}))
 	slog.SetDefault(logger)
 
+	// A client that goes away leaves stderr on a broken pipe. Go would end the process with
+	// SIGPIPE on the next log line, before a running diagnosis deletes its session; ignored,
+	// the write fails with EPIPE instead and the shutdown runs as on stdin EOF.
+	signal.Ignore(syscall.SIGPIPE)
+
 	if os.Geteuid() == 0 {
 		return errors.New("refusing to run as root; run as an unprivileged user such as 65532")
 	}
@@ -155,9 +211,9 @@ func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCl
 		return err
 	}
 
-	root, err := logroot.Open(s.LogRoot, logroot.Options{
-		DefaultGPUsPerNode: s.GPUsPerNode, MaxFileBytes: s.MaxFileBytes, MaxJobBytes: s.MaxJobBytes,
-	})
+	memoryLimit := setMemoryLimit(environ, os.ReadFile)
+
+	root, err := logroot.Open(s.LogRoot, rootOptions(s))
 	if err != nil {
 		return err
 	}
@@ -166,10 +222,7 @@ func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCl
 	var client *svcclient.Client
 
 	if s.ServiceConfigured() {
-		client, err = svcclient.New(svcclient.Config{
-			Host: s.ServiceHost, Port: s.ServicePort, OwnerUID: s.ServiceUID, RequestTimeout: s.RequestTimeout,
-			CallTimeout: s.CallTimeout, UserAgent: "nvidia-attribution-mcp/" + buildVersion(),
-		})
+		client, err = svcclient.New(clientConfig(s))
 		if err != nil {
 			return err
 		}
@@ -194,8 +247,9 @@ func run(debugLog bool, environ []string, stdin io.ReadCloser, stdout io.WriteCl
 
 	logger.Info("started: waiting for an MCP client on stdin (see --help)",
 		"version", buildVersion(), "valid_jobs", len(index.Rows), "skipped_rows", index.SkippedReasons(),
-		"service", address, "diagnose_tools", client != nil, "owner_check", s.ServiceUID != nil,
-		"log_root_writable_warning", root.WritableWarning)
+		"service", address, "diagnose_tools", client != nil,
+		"owner_check", client != nil && client.Config().OwnerUID != nil,
+		"log_root_writable_warning", root.WritableWarning, "memory_limit_bytes", memoryLimit)
 
 	runErr := mcpServer.MCP().Run(shutdown, &server.StdioTransport{Reader: stdin, Writer: stdout, Logger: logger})
 

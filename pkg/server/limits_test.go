@@ -20,7 +20,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -339,6 +342,7 @@ func TestDiagnosisAtTheServersLimitsFitsTheCap(t *testing.T) {
 			Attribution:  reply{Body: body},
 			Observations: []reply{{Dropped: dropped}},
 		},
+		slow: true,
 	})
 
 	writeFiles(t, mkdirs(t, h.dir, filepath.Join("applog", longJob)),
@@ -547,4 +551,198 @@ func TestChainPageAtItsLongestFitsTheCap(t *testing.T) {
 	assert.NotEmpty(t, out.Nodes, "it keeps what fits, not none")
 	assert.True(t, out.Truncated)
 	assert.Equal(t, 0, out.Nodes[0].Index, "the cut is from the end of the page")
+}
+
+// More than MaxWarnings harmless warnings (an empty file in each of 300 node directories)
+// do not make a job partial: the warnings_truncated mark is no loss. One symlink skipped past
+// the bound is.
+func TestManyHarmlessWarningsAreNotPartial(t *testing.T) {
+	nodes := make([]string, 300)
+	for i := range nodes {
+		nodes[i] = fmt.Sprintf("node-%03d", i)
+	}
+
+	h := start(t, setup{files: map[string]string{logroot.ContextsFile: contextsWith(t, nodes)}})
+	writeFiles(t, mkdirs(t, h.dir, filepath.Join("applog", longJob)), map[string]string{"app.log": "x\n"})
+
+	for _, node := range nodes {
+		writeFiles(t, mkdirs(t, h.dir, filepath.Join("syslog", longJob, node)), map[string]string{"empty.log": ""})
+	}
+
+	out := structured[DescribeOutput](t, h.call(t, "attribution_describe_job", map[string]any{"job": longJob}))
+	assert.Equal(t, 300, out.WarningsTotal)
+	assert.Equal(t, logroot.KindWarningsTruncated, out.Warnings[len(out.Warnings)-1].Kind)
+	assert.False(t, out.Partial, "300 empty files lose nothing")
+
+	last := filepath.Join(h.dir, "syslog", longJob, nodes[len(nodes)-1])
+	require.NoError(t, os.Symlink(filepath.Join(last, "empty.log"), filepath.Join(last, "link.log")))
+
+	out = structured[DescribeOutput](t, h.call(t, "attribution_describe_job", map[string]any{"job": longJob}))
+	assert.True(t, out.Partial, "a symlink skipped past the warning bound is a loss")
+}
+
+// slowRoot holds each inventory for a while and records how many ran at once.
+type slowRoot struct {
+	LogRoot
+
+	hold    time.Duration
+	active  atomic.Int32
+	highest atomic.Int32
+}
+
+func (s *slowRoot) Inventory(row *logroot.Row, sources logroot.Sources) *logroot.Inventory {
+	now := s.active.Add(1)
+	defer s.active.Add(-1)
+
+	for {
+		high := s.highest.Load()
+		if now <= high || s.highest.CompareAndSwap(high, now) {
+			break
+		}
+	}
+
+	time.Sleep(s.hold)
+
+	return s.LogRoot.Inventory(row, sources)
+}
+
+// Parallel describe_job calls list one job at a time, so a job at the server's limits costs
+// one inventory's memory however many calls the limiter lets through; a call that cannot get
+// its turn in describeWait is refused as busy.
+func TestDescribeListsOneJobAtATime(t *testing.T) {
+	h := start(t, setup{files: map[string]string{logroot.ContextsFile: contextsWith(t, []string{"node-a"})}})
+	slow := &slowRoot{LogRoot: h.server.root, hold: 50 * time.Millisecond}
+	h.server.root = slow
+
+	// Long enough that every call gets its turn, however slow the machine.
+	defer func(saved time.Duration) { describeWait = saved }(describeWait)
+	describeWait = 10 * time.Minute
+
+	var wg sync.WaitGroup
+
+	for range 8 {
+		wg.Go(func() {
+			result := h.call(t, "attribution_describe_job", map[string]any{"job": longJob})
+			assert.False(t, result.IsError, text(result))
+		})
+	}
+
+	wg.Wait()
+	assert.Equal(t, int32(1), slow.highest.Load(), "one inventory at a time")
+
+	describeWait = 20 * time.Millisecond
+	slow.hold = 2 * time.Second
+
+	var busy atomic.Int32
+
+	for range 3 {
+		wg.Go(func() {
+			if result := h.call(t, "attribution_describe_job", map[string]any{"job": longJob}); result.IsError {
+				assert.Equal(t, "busy", errorKind(t, result))
+				busy.Add(1)
+			}
+		})
+	}
+
+	wg.Wait()
+	assert.Positive(t, busy.Load(), "a call that waits past describeWait is refused")
+}
+
+// list_jobs never shows a job directory it could not read as a job with no logs: refused,
+// symlinked and not-a-directory job and node directories are warnings and set partial, as
+// describe_job does. A job with no logs at all stays clean.
+func TestListJobsSaysWhatItCouldNotRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode 000 directory")
+	}
+
+	nodes := []string{"node-a", "node-b"}
+	h := start(t, setup{files: map[string]string{logroot.ContextsFile: contextsWith(t, nodes)}})
+
+	list := func() JobSummary {
+		out := structured[ListJobsOutput](t, h.call(t, "attribution_list_jobs", nil))
+		require.Len(t, out.Jobs, 1)
+
+		return out.Jobs[0]
+	}
+
+	none := list()
+	assert.False(t, none.Partial, "no logs at all is not partial")
+	assert.Equal(t, []logroot.Warning{}, none.Warnings)
+
+	applog := mkdirs(t, h.dir, filepath.Join("applog", longJob))
+	writeFiles(t, applog, map[string]string{"app.log": "x\n"})
+	writeFiles(t, mkdirs(t, h.dir, filepath.Join("syslog", longJob, "node-a")), map[string]string{"s.log": "x\n"})
+
+	readable := list()
+	assert.False(t, readable.Partial)
+	assert.Equal(t, 1, readable.Applog.Files)
+	assert.Equal(t, 1, readable.Syslog.NodeDirsPresent)
+
+	syslog := filepath.Join(h.dir, "syslog", longJob)
+	require.NoError(t, os.Chmod(applog, 0))
+	require.NoError(t, os.Chmod(syslog, 0))
+	t.Cleanup(func() { _ = os.Chmod(applog, 0o755); _ = os.Chmod(syslog, 0o755) })
+
+	denied := list()
+	assert.True(t, denied.Partial, "a refused read is never an empty answer")
+	assert.Equal(t, []logroot.Warning{{Resource: "applog/" + longJob, Kind: logroot.KindReadError},
+		{Resource: "syslog/" + longJob, Kind: logroot.KindReadError}}, denied.Warnings)
+
+	described := structured[DescribeOutput](t, h.call(t, "attribution_describe_job", map[string]any{"job": longJob}))
+	assert.True(t, described.Partial, "the two tools agree")
+	assert.True(t, described.Job.Partial)
+	assert.Equal(t, denied.Warnings, described.Warnings)
+
+	require.NoError(t, os.Chmod(applog, 0o755))
+	require.NoError(t, os.Chmod(syslog, 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(syslog, "node-a"), filepath.Join(syslog, "node-b")))
+
+	linked := list()
+	assert.True(t, linked.Partial)
+	assert.Equal(t, []logroot.Warning{{Resource: "syslog/" + longJob + "/node-b", Kind: logroot.KindSymlink}},
+		linked.Warnings)
+	assert.Equal(t, 1, linked.Syslog.NodeDirsPresent)
+	assert.Equal(t, 0, linked.Syslog.NodeDirsMissing, "a symlinked node directory is not missing")
+}
+
+// A full page of the longest jobs, each with more unreadable node directories than it shows,
+// still fits the result cap.
+func TestListJobsWithWarningsFitsTheCap(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode 000 directory")
+	}
+
+	nodes := []string{longNode(0), longNode(1), longNode(2), longNode(3)}
+	rows := make([]map[string]any, 25)
+
+	for i := range rows {
+		id := fmt.Sprintf("%03d", i) + longJob[3:]
+		rows[i] = map[string]any{
+			"id": id, "attempt_id": strings.Repeat("a", 32), "start_time": "2026-08-06T18:00:00.123456789+05:45",
+			"end_time": "2026-08-06T19:00:00.123456789+05:45", "nodes": nodes, "gpus_per_node": 8,
+			"state": strings.Repeat("S", 32), "timezone": "America/Argentina/ComodRivadavia",
+		}
+	}
+
+	encoded, err := json.Marshal(rows)
+	require.NoError(t, err)
+
+	h := start(t, setup{files: map[string]string{logroot.ContextsFile: string(encoded)}})
+
+	for _, row := range rows {
+		for _, node := range nodes {
+			path := filepath.Join(h.dir, "syslog", row["id"].(string), node)
+			require.NoError(t, os.MkdirAll(path, 0o755))
+			require.NoError(t, os.Chmod(filepath.Dir(path), 0o755))
+			require.NoError(t, os.Remove(path))
+			require.NoError(t, os.WriteFile(path, nil, 0o644)) // a file where a directory belongs
+		}
+	}
+
+	result := h.call(t, "attribution_list_jobs", nil)
+	out := structured[ListJobsOutput](t, result)
+	require.Len(t, out.Jobs, 25)
+	assert.Len(t, out.Jobs[0].Warnings, logroot.MaxGlanceWarnings+1)
+	assert.LessOrEqual(t, len(raw(t, result)), output.MaxResultBytes)
 }

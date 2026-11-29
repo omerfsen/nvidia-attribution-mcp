@@ -329,6 +329,10 @@
               "node_count": {
                 "type": "integer"
               },
+              "partial": {
+                "description": "something in the job's directories could not be read, so applog and syslog count less than the job's logs: never read zeros here as no logs",
+                "type": "boolean"
+              },
               "scheduler": {
                 "description": "sent (slurm or kueue) or omitted (static or empty)",
                 "type": "string"
@@ -348,9 +352,11 @@
                 "additionalProperties": false,
                 "properties": {
                   "node_dirs_missing": {
+                    "description": "node directories that do not exist; one that exists but could not be checked is a warning instead",
                     "type": "integer"
                   },
                   "node_dirs_present": {
+                    "description": "node directories that exist as directories; attribution_describe_job says whether each can be read",
                     "type": "integer"
                   }
                 },
@@ -374,6 +380,29 @@
                 "description": "given, or derived from end_time's offset",
                 "type": "string"
               },
+              "warnings": {
+                "description": "what attribution_list_jobs could not read in the job's directories (a directory refused, a symlink, not a directory), by resource and kind: at most 2, then a warnings_truncated mark. Empty files and writable directories are left out. Always [] in attribution_describe_job's row, whose top-level warnings list every warning",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "resource": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "resource",
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
               "workload_framework": {
                 "type": "string"
               },
@@ -394,9 +423,11 @@
               "end_time",
               "timezone",
               "syslog",
+              "warnings",
               "applog",
               "node_count",
               "gpus_per_node",
+              "partial",
               "timezone_source",
               "scheduler",
               "scheduler_name",
@@ -481,7 +512,7 @@
         "readOnlyHint": false,
         "title": "Diagnose a job"
       },
-      "description": "Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache, unless that verdict lost evidence to the Service (caveat observations_failed, observation_not_processed or storage_full): then it runs again. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.",
+      "description": "Send one job's log files (the last MAX_FILE_MIB of each, up to MAX_JOB_MIB in all) to the local Attribution Service in a session of its own, get the Service's verdict, and delete the session. Returns terminal_state and sub_domain (branch on these; attribution_outcome is the Service's raw string they come from), the root symptom with its catalog entry and file_ref, responsible_nodes (from bad node sites on job nodes only), log_text_node_hints (job nodes a tenant-written log line names: unverified, and never blame), node_pairs, up to max_symptoms symptoms, evidence (how much reached the Service, by source), caveats, partial and warnings. No raw log text is returned. It reads the job's files and creates and deletes one Service session; it changes no file. A repeat within 30 minutes over unchanged files is served from the cache, unless that verdict lost evidence to the Service (caveat observations_failed, observation_not_processed or storage_full): then it runs again. The Service's version is part of the cache key, so a repeat still needs the Service to answer its version check (cached for 60 seconds); while it is down, attribution_get_symptom_chain still reads the cached diagnosis. One diagnosis at a time, a second call is refused (busy), and new ones wait for the interval. Capped at 64 KiB: node lists are bounded (each with a _total and a _truncated field) and symptoms are trimmed last first; the verdict, root, caveats and evidence are never trimmed. Use attribution_describe_job first to see what would be sent, and attribution_get_symptom_chain for the decision graph.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -552,7 +583,7 @@
             "additionalProperties": false,
             "properties": {
               "basis": {
-                "description": "host_logs, workload_logs_only or scheduler_state_only (no entry was accepted)",
+                "description": "host_logs (a bad host-log site backs the root symptom or a responsible node), workload_logs_only (no bad host-log site backs it and workload log entries were read), host_logs_only (no bad host-log site backs it and only host logs were read) or scheduler_state_only (no entry was accepted)",
                 "type": "string"
               },
               "by_source": {
@@ -1432,7 +1463,7 @@
         "readOnlyHint": true,
         "title": "Get the symptom chain"
       },
-      "description": "Show the decision graph of the newest cached diagnosis of a job: path_to_outcome, the node indexes from the root evidence to the OUTCOME node; then 50 decision nodes per page, optionally from one pipeline stage only, each with its stage, action (CREATED, MATCHED, REMOVED, PRUNED), fenced symptom and reason, rule, node, time and file_ref; the edges between node indexes; and counts per stage. A symptom the pipeline pruned shows here and not in the diagnosis. Reads only the cache: it sends nothing and reads no file. With no diagnosis of the job in the last 30 minutes it fails with no_cached_verdict; run attribution_diagnose_job first.",
+      "description": "Show the decision graph of the diagnosis attribution_diagnose_job last returned for a job (fresh or from the cache): path_to_outcome, the node indexes from the root evidence to the OUTCOME node; then 50 decision nodes per page, optionally from one pipeline stage only, each with its stage, action (CREATED, MATCHED, REMOVED, PRUNED), fenced symptom and reason, rule, node, time and file_ref; the edges between node indexes; and counts per stage. A symptom the pipeline pruned shows here and not in the diagnosis. Reads only the cache: it sends nothing and reads no file. With no diagnosis of the job in the last 30 minutes it fails with no_cached_verdict; run attribution_diagnose_job first. With the cache off (ATTRIBUTION_MCP_CACHE_MIB=0), or when that diagnosis was too large to cache (caveat not_cached), it fails with chain_unavailable, and diagnosing again will not help.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -2044,6 +2075,10 @@
                 "node_count": {
                   "type": "integer"
                 },
+                "partial": {
+                  "description": "something in the job's directories could not be read, so applog and syslog count less than the job's logs: never read zeros here as no logs",
+                  "type": "boolean"
+                },
                 "start_time": {
                   "type": "string"
                 },
@@ -2055,9 +2090,11 @@
                   "additionalProperties": false,
                   "properties": {
                     "node_dirs_missing": {
+                      "description": "node directories that do not exist; one that exists but could not be checked is a warning instead",
                       "type": "integer"
                     },
                     "node_dirs_present": {
+                      "description": "node directories that exist as directories; attribution_describe_job says whether each can be read",
                       "type": "integer"
                     }
                   },
@@ -2069,6 +2106,29 @@
                 },
                 "timezone": {
                   "type": "string"
+                },
+                "warnings": {
+                  "description": "what attribution_list_jobs could not read in the job's directories (a directory refused, a symlink, not a directory), by resource and kind: at most 2, then a warnings_truncated mark. Empty files and writable directories are left out. Always [] in attribution_describe_job's row, whose top-level warnings list every warning",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      },
+                      "resource": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "resource",
+                      "kind"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
                 }
               },
               "required": [
@@ -2081,9 +2141,11 @@
                 "end_time",
                 "timezone",
                 "syslog",
+                "warnings",
                 "applog",
                 "node_count",
-                "gpus_per_node"
+                "gpus_per_node",
+                "partial"
               ],
               "type": "object"
             },
@@ -2352,7 +2414,7 @@
                 "type": "string"
               },
               "owner_check": {
-                "description": "off, passed, failed, not_checked (nothing listened, so there was no owner to check) or unsupported",
+                "description": "off (ATTRIBUTION_MCP_SERVICE_UID is not set), passed, failed, or not_checked (nothing listened, so there was no owner to check)",
                 "type": "string"
               },
               "reachable": {

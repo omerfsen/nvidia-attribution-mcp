@@ -195,7 +195,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 		s.logDiagnose(ctx, in, auditRecord{outcome: "refused_interval"}, start)
 
 		return nil, nil, refuse("rate_limited", fmt.Sprintf("at most one new diagnosis every %d seconds; try again "+
-			"in %d seconds (a repeat over unchanged files is served from the cache at once)",
+			"in %d seconds (a repeat over unchanged files is served from the cache at once while the Service answers)",
 			int(s.config.Settings.DiagnoseInterval.Seconds()), max(1, s.diagnoseWait())))
 	}
 
@@ -206,7 +206,26 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 
 	connector := entries.NewConnector(s.root, inv)
-	outcome, err := s.client.Diagnose(ctx, svcclient.Plan{Info: info, Next: connector.Next})
+	outcome := &svcclient.Outcome{}
+
+	// A panic from here on (the connector, the decode, the projection) still gets the audit
+	// line of what reached the Service: its attributor ID and what became of the session.
+	// The panic then goes on to the panic guard. Diagnose's DELETE has run by then.
+	logged := false
+
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			if !logged {
+				record := recordOf(outcome)
+				record.outcome, record.kind = "failed", kindUnexpected
+				s.logDiagnose(ctx, in, record, start)
+			}
+
+			panic(recovered)
+		}
+	}()
+
+	outcome, err = s.client.Diagnose(ctx, svcclient.Plan{Info: info, Next: connector.Next, Outcome: outcome})
 	record := recordOf(outcome)
 
 	if err != nil {
@@ -246,6 +265,7 @@ func (s *Server) handleDiagnose(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 	record.outcome = "ok"
 	s.logDiagnose(ctx, in, record, start)
+	logged = true
 
 	out, err := s.renderDiagnosis(diagnosis, in, diagnosis.Session, cached)
 
@@ -298,7 +318,7 @@ func (s *Server) projectInput(row *logroot.Row, inv *logroot.Inventory, connecto
 		Lines: map[verdict.LineKey]verdict.Line{}, StoppedBy: string(outcome.StoppedBy), JobNodes: row.Nodes,
 		VersionSkew: outcome.VersionSkew, GraphUnavailable: outcome.DecisionGraphUnavailable,
 		Observations: []verdict.Observation{}, Sources: []verdict.SourceReport{},
-		Warnings: []verdict.Warning{}, WarningsDropped: inv.WarningsDropped,
+		Warnings: []verdict.Warning{}, WarningsDropped: inv.WarningsDropped, WarningsDroppedLoss: inv.LossDropped,
 	}
 
 	for _, w := range inv.Warnings {

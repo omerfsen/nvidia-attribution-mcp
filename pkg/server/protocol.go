@@ -154,7 +154,8 @@ func filterLines(in io.Reader, out *io.PipeWriter, replies io.Writer, logger *sl
 					return
 				}
 			} else {
-				logger.Warn("refused a line that is not a JSON-RPC message", "bytes", len(trimmed))
+				logger.Warn("refused a line that is not a JSON-RPC message, or a tools/call whose params do not decode",
+					"bytes", len(trimmed))
 
 				if _, err := replies.Write(reply); err != nil {
 					_ = out.CloseWithError(err)
@@ -205,12 +206,41 @@ func lineError(line []byte) []byte {
 	case '[':
 		return nil
 	case '{':
-		if _, err := jsonrpc.DecodeMessage(line); err == nil {
-			return nil
+		if message, err := jsonrpc.DecodeMessage(line); err == nil {
+			return callParamsError(message)
 		}
 	}
 
 	return invalidRequest
+}
+
+// callParamsMessage answers a tools/call whose params do not decode. go-sdk v1.8.0 answers
+// those itself, before any middleware, with the whole params quoted in the message, so the
+// reply would be as large as the request and pass no limit; this fixed one is sent instead.
+const callParamsMessage = "invalid_arguments: tools/call params must be an object with a string name, an object " +
+	"arguments and an object _meta; tools/list lists the tools"
+
+// callParamsError is the reply for a tools/call request whose params do not decode into the
+// SDK's own shape, or nil for any other message.
+func callParamsError(message jsonrpc.Message) []byte {
+	request, ok := message.(*jsonrpc.Request)
+	if !ok || !request.ID.IsValid() || request.Method != "tools/call" {
+		return nil
+	}
+
+	var params mcp.CallToolParamsRaw
+	if len(request.Params) == 0 || json.Unmarshal(request.Params, &params) == nil {
+		return nil
+	}
+
+	reply, err := jsonrpc.EncodeMessage(&jsonrpc.Response{
+		ID: request.ID, Error: &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: callParamsMessage},
+	})
+	if err != nil {
+		return invalidRequest
+	}
+
+	return append(reply, '\n')
 }
 
 // cancelAware drops the response to a request the client cancelled while it ran.

@@ -69,6 +69,7 @@
           "job": "job-xid",
           "job_id": "job-xid",
           "node_count": 2,
+          "partial": false,
           "scheduler": "sent",
           "scheduler_name": "slurm",
           "start_time": "2026-08-06T18:00:00Z",
@@ -80,6 +81,7 @@
           "time_limit": null,
           "timezone": "UTC",
           "timezone_source": "derived",
+          "warnings": [],
           "workload_framework": "pytorch",
           "workload_type": "slurm"
         },
@@ -538,13 +540,15 @@
             "job": "job-xid",
             "job_id": "job-xid",
             "node_count": 2,
+            "partial": false,
             "start_time": "2026-08-06T18:00:00Z",
             "state": "FAILED",
             "syslog": {
               "node_dirs_missing": 1,
               "node_dirs_present": 1
             },
-            "timezone": "UTC"
+            "timezone": "UTC",
+            "warnings": []
           }
         ],
         "page": 1,

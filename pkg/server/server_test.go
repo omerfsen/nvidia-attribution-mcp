@@ -39,6 +39,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/catalog"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/settings"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
 )
@@ -613,6 +614,8 @@ func TestServiceTextIsFenced(t *testing.T) {
 	diagnosis := h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-evil", "include_demoted": true})
 	chain := h.call(t, "attribution_get_symptom_chain", map[string]any{"job": "job-evil"})
 
+	markers := map[string]bool{}
+
 	for _, result := range []*mcp.CallToolResult{diagnosis, chain} {
 		var out struct {
 			FenceMarker string `json:"fence_marker"`
@@ -620,6 +623,12 @@ func TestServiceTextIsFenced(t *testing.T) {
 
 		body := raw(t, result)
 		require.NoError(t, json.Unmarshal(body, &out))
+		markers[out.FenceMarker] = true
+
+		// The text block a client hands the model shows the delimiter the instructions name,
+		// not \u003c and \u003e.
+		assert.Contains(t, string(body), "<"+out.FenceMarker+">", "the raw text block carries the fence as written")
+		assert.NotContains(t, string(body), `\u003c`)
 
 		var decoded any
 		require.NoError(t, json.Unmarshal(body, &decoded))
@@ -658,6 +667,11 @@ func TestServiceTextIsFenced(t *testing.T) {
 				"an unknown outcome is fenced")
 		}
 	}
+
+	// A marker per call: a repeat of the same diagnosis (from the cache) gets a new one.
+	again := structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-evil"}))
+	markers[again.FenceMarker] = true
+	assert.Len(t, markers, 3, "three calls, three markers")
 }
 
 // allStrings lists every string in a decoded JSON value.
@@ -742,6 +756,19 @@ func TestSingleFlightRefusesNotQueues(t *testing.T) {
 }
 
 // Cache hits do not count against the diagnose interval; new diagnoses do.
+// New builds the diagnose interval from the setting (the harness replaces it otherwise).
+func TestTheIntervalComesFromTheSetting(t *testing.T) {
+	h := start(t, setup{limited: true})
+	assert.Equal(t, rate.Every(10*time.Second), h.server.diagnose.Limit())
+	assert.Equal(t, 1, h.server.diagnose.Burst())
+
+	config := Config{Settings: settings.Settings{DiagnoseInterval: 37 * time.Second}}
+	assert.Equal(t, rate.Every(37*time.Second), New(t.Context(), config, nil, nil, nil).diagnose.Limit())
+
+	config.Settings.DiagnoseInterval = 0
+	assert.Equal(t, rate.Every(10*time.Second), New(t.Context(), config, nil, nil, nil).diagnose.Limit())
+}
+
 func TestDiagnoseInterval(t *testing.T) {
 	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
 	h.server.diagnose = rate.NewLimiter(rate.Every(time.Hour), 1)
@@ -772,7 +799,15 @@ func TestToolCallsAreRateLimited(t *testing.T) {
 	assert.Equal(t, 10, callsPerSecond)
 	assert.Equal(t, 20, callBurst)
 
+	// The limiter New builds is the one the docs state; checked on the limiter itself, so the
+	// result does not depend on how fast the calls below run.
 	h := start(t, setup{noService: true})
+	assert.Equal(t, rate.Limit(10), h.server.calls.Limit())
+	assert.Equal(t, 20, h.server.calls.Burst())
+
+	// The guard refuses exactly what the limiter refuses: with no refill in the test's time,
+	// the burst passes and every call after it is refused.
+	h.server.calls = rate.NewLimiter(rate.Every(time.Hour), callBurst)
 	refused := 0
 
 	for range callBurst + 10 {
@@ -783,8 +818,7 @@ func TestToolCallsAreRateLimited(t *testing.T) {
 		}
 	}
 
-	assert.Positive(t, refused)
-	assert.LessOrEqual(t, refused, 10, "the burst of 20 is allowed")
+	assert.Equal(t, 10, refused, "the burst of 20 is allowed, the rest refused")
 
 	d := startScenario(t, scenarioByName(t, "xid-79-host-log"))
 	d.server.calls = rate.NewLimiter(0, 0)
@@ -806,8 +840,36 @@ func TestCacheOffMeansNoChain(t *testing.T) {
 
 	assert.Contains(t, out.Caveats, verdict.CaveatNotCached)
 	assert.False(t, out.ChainAvailable)
-	assert.Equal(t, "no_cached_verdict", errorKind(t, h.call(t, "attribution_get_symptom_chain",
-		map[string]any{"job": "job-xid"})))
+	// The refusal must not send the model back to diagnose: that cannot make a chain.
+	chain := h.call(t, "attribution_get_symptom_chain", map[string]any{"job": "job-xid"})
+	assert.Equal(t, "chain_unavailable", errorKind(t, chain))
+	assert.Contains(t, text(chain), "will not help")
+}
+
+// After a cache hit on an older diagnosis, the chain shows that diagnosis, the one diagnose
+// just returned, not the last one that ran.
+func TestChainFollowsTheDiagnosisLastReturned(t *testing.T) {
+	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+
+	diagnose := func(sources []string) DiagnoseOutput {
+		return structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job",
+			map[string]any{"job": "job-xid", "sources": sources}))
+	}
+
+	both := diagnose([]string{"applog", "syslog"})
+	require.False(t, both.Session.Cached)
+	require.False(t, diagnose([]string{"applog"}).Session.Cached)
+
+	again := diagnose([]string{"applog", "syslog"})
+	require.True(t, again.Session.Cached)
+	require.True(t, again.ChainAvailable)
+
+	chain := structured[ChainOutput](t, h.call(t, "attribution_get_symptom_chain", map[string]any{"job": "job-xid"}))
+	assert.Equal(t, again.Sources, chain.Sources, "chain_available promised this diagnosis's graph")
+	assert.Equal(t, again.DiagnosedAt, chain.DiagnosedAt)
+
+	listed := structured[ListJobsOutput](t, h.call(t, "attribution_list_jobs", nil))
+	require.NotEmpty(t, listed.Jobs)
 }
 
 // A file that changes between two diagnoses is a cache miss; the same files are a hit.
@@ -984,6 +1046,8 @@ func TestSchemaRefusedCallsAreLimitedAndAudited(t *testing.T) {
 	assert.Equal(t, "(invalid)", lines[0]["job"])
 	assert.Equal(t, []any{"applog"}, lines[0]["sources"])
 
+	// No refill in the test's time, so the count does not depend on how fast calls run.
+	h.server.calls = rate.NewLimiter(rate.Every(time.Hour), callBurst)
 	refused := 0
 
 	for range callBurst + 10 {
@@ -995,7 +1059,7 @@ func TestSchemaRefusedCallsAreLimitedAndAudited(t *testing.T) {
 		}
 	}
 
-	assert.Positive(t, refused, "invalid calls count against the limit too")
+	assert.Equal(t, 10, refused, "invalid calls count against the limit too")
 
 	ok := h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"})
 	assert.Equal(t, "too_many_calls", errorKind(t, ok))
@@ -1071,8 +1135,22 @@ func TestCacheTTLAndBudget(t *testing.T) {
 	assert.True(t, ok)
 	assert.False(t, put("d", "job-d", 101), "a view over the whole budget is not cached")
 
+	// A newer diagnosis of a job that could not be kept hides the older one from the chain.
+	require.True(t, put("b2", "job-b", 10))
+	assert.False(t, put("b3", "job-b", 101))
+
+	_, ok, uncached := c.latest("job-b")
+	assert.False(t, ok, "never an older diagnosis than the one returned")
+	assert.True(t, uncached)
+
+	_, ok = c.get("b2")
+	require.True(t, ok, "a hit makes it the job's newest again")
+
+	_, ok, _ = c.latest("job-b")
+	assert.True(t, ok)
+
 	now = now.Add(CacheTTL - time.Second)
-	_, ok = c.latest("job-c")
+	_, ok, _ = c.latest("job-c")
 	assert.True(t, ok, "still fresh just before 30 minutes")
 
 	now = now.Add(time.Second)

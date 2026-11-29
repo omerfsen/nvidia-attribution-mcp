@@ -89,13 +89,15 @@
             "job": "job-empty",
             "job_id": "job-empty",
             "node_count": 1,
+            "partial": false,
             "start_time": "2026-08-06T18:00:00Z",
             "state": "FAILED",
             "syslog": {
               "node_dirs_missing": 1,
               "node_dirs_present": 0
             },
-            "timezone": "UTC"
+            "timezone": "UTC",
+            "warnings": []
           }
         ],
         "page": 1,
@@ -151,6 +153,7 @@
           "job": "job-empty",
           "job_id": "job-empty",
           "node_count": 1,
+          "partial": false,
           "scheduler": "omitted",
           "scheduler_name": "",
           "start_time": "2026-08-06T18:00:00Z",
@@ -162,6 +165,7 @@
           "time_limit": null,
           "timezone": "UTC",
           "timezone_source": "derived",
+          "warnings": [],
           "workload_framework": "",
           "workload_type": ""
         },

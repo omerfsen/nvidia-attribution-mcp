@@ -48,6 +48,8 @@ func TestEveryValue(t *testing.T) {
 	assert.True(t, s.ServiceConfigured())
 	assert.Equal(t, 8, s.GPUsPerNode)
 	assert.Equal(t, time.Second, s.DiagnoseInterval)
+	assert.Equal(t, 600*time.Second, s.RequestTimeout)
+	assert.Equal(t, 1800*time.Second, s.CallTimeout)
 	assert.Equal(t, int64(64<<20), s.MaxFileBytes)
 	assert.Equal(t, int64(512<<20), s.MaxJobBytes)
 	assert.Equal(t, int64(0), s.CacheBytes)
@@ -60,6 +62,7 @@ func TestConfigOnlyAcceptsLoopbackURLs(t *testing.T) {
 
 	for _, url := range []string{
 		"http://localhost:18000", "http://127.0.0.1", "http://127.0.0.1:80", "http://127.0.0.1:65536",
+		"http://127.0.0.1:1023", "http://127.0.0.1:1000", "http://[::1]:1023",
 		"http://127.0.0.1:18000/", "http://127.0.0.1:01024", "http://[::1]:018000", "http://127.0.0.1:18000/v2", "https://127.0.0.1:18000", "http://0.0.0.0:18000",
 		"http://10.0.0.1:18000", "http://[::]:18000", "http://user@127.0.0.1:18000", "http://127.0.0.1:18000?x=1",
 		"http://127.0.0.2:18000", "http://[0:0:0:0:0:0:0:1]:18000", "http://2130706433:18000", " http://127.0.0.1:18000",
@@ -84,6 +87,7 @@ func TestBadValuesStopTheServer(t *testing.T) {
 		"uid 4294967295":        EnvServiceUID + "=4294967295",
 		"interval 0":            EnvDiagnoseInterval + "=0",
 		"interval 1h":           EnvDiagnoseInterval + "=1h",
+		"interval 3601":         EnvDiagnoseInterval + "=3601",
 		"request 9":             EnvRequestTimeout + "=9",
 		"call 29":               EnvCallTimeout + "=29",
 		"file 65":               EnvMaxFileMiB + "=65",
@@ -104,6 +108,35 @@ func TestBadValuesStopTheServer(t *testing.T) {
 		_, err := Load(environ)
 		assert.Error(t, err, name)
 	}
+}
+
+// The upper bounds of the timeouts, each with the other at a value that keeps them consistent,
+// so only the bound can refuse it.
+func TestTimeoutMaximums(t *testing.T) {
+	_, err := Load([]string{EnvLogRoot + "=/logs", EnvRequestTimeout + "=601", EnvCallTimeout + "=1800"})
+	assert.ErrorContains(t, err, EnvRequestTimeout+" must be a whole number from 10 to 600")
+
+	_, err = Load([]string{EnvLogRoot + "=/logs", EnvRequestTimeout + "=60", EnvCallTimeout + "=1801"})
+	assert.ErrorContains(t, err, EnvCallTimeout+" must be a whole number from 30 to 1800")
+
+	_, err = Load([]string{EnvLogRoot + "=/logs", EnvServiceURL + "=http://127.0.0.1:1024"})
+	assert.NoError(t, err, "1024 is the lowest port")
+}
+
+// The owner check needs Linux; anywhere else the setting stops the server instead of every
+// call failing as wrong_owner.
+func TestServiceUIDNeedsLinux(t *testing.T) {
+	defer func(saved string) { goos = saved }(goos)
+
+	environ := []string{EnvLogRoot + "=/logs", EnvServiceURL + "=http://127.0.0.1:18000", EnvServiceUID + "=10001"}
+
+	goos = "darwin"
+	_, err := Load(environ)
+	assert.ErrorContains(t, err, "needs Linux")
+
+	goos = "linux"
+	_, err = Load(environ)
+	assert.NoError(t, err)
 }
 
 func TestLimitsMustBeConsistent(t *testing.T) {

@@ -16,6 +16,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"regexp"
@@ -26,6 +27,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/catalog"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/settings"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 )
@@ -99,7 +101,7 @@ func manifestRun(t *testing.T) (flags []string, fixedEnv map[string]string, imag
 		line = strings.TrimSuffix(strings.TrimSpace(line), " \\")
 
 		switch {
-		case line == `"${tunables[@]}"`:
+		case line == `${tunables[@]+"${tunables[@]}"}`:
 		case strings.HasPrefix(line, "-e "):
 			name, value, ok := strings.Cut(strings.TrimPrefix(line, "-e "), "=")
 			require.True(t, ok, "%q", line)
@@ -233,4 +235,77 @@ func TestTheReadmeListsEveryToolAndSetting(t *testing.T) {
 
 func withoutNames(names []string, drop ...string) []string {
 	return slices.DeleteFunc(slices.Clone(names), func(name string) bool { return slices.Contains(drop, name) })
+}
+
+// pinEnv reads lab/service/pin.env, the one place a pin bump changes.
+func pinEnv(t *testing.T) map[string]string {
+	t.Helper()
+
+	out := map[string]string{}
+
+	for _, line := range strings.Split(readText(t, "../../lab/service/pin.env"), "\n") {
+		if name, value, ok := strings.Cut(line, "="); ok && !strings.HasPrefix(line, "#") {
+			out[name] = strings.Trim(value, `"`)
+		}
+	}
+
+	return out
+}
+
+// Every copy of the pin agrees with lab/service/pin.env: the Go constants the tools report
+// (the commit, the tags, the Service version that drives version_skew), the lock's commit and
+// tags, and the commit and tree the parity goldens were generated from. A pin bump that skips
+// make goldens, or leaves a constant behind, fails here instead of reporting the old pin.
+func TestEveryCopyOfThePinAgrees(t *testing.T) {
+	pin := pinEnv(t)
+	require.NotEmpty(t, pin["UPSTREAM_COMMIT"])
+
+	assert.Equal(t, pin["UPSTREAM_COMMIT"], catalog.UpstreamCommit, "pkg/catalog UpstreamCommit")
+	assert.Equal(t, pin["SERVICE_VERSION"], svcclient.PinnedVersion, "pkg/svcclient PinnedVersion")
+	assert.Equal(t, strings.Fields(pin["UPSTREAM_TAGS"]), upstreamTags, "pkg/server upstreamTags")
+
+	lock := readText(t, "../../internal/upstream/upstream.lock")
+	assert.Contains(t, lock, "\ncommit "+pin["UPSTREAM_COMMIT"]+"\n", "upstream.lock commit")
+	assert.Contains(t, lock, "\ntags "+pin["UPSTREAM_TAGS"]+"\n", "upstream.lock tags")
+
+	var goldens struct {
+		Commit string `json:"upstream_commit"`
+		Tree   string `json:"upstream_tree"`
+	}
+
+	require.NoError(t, json.Unmarshal([]byte(readText(t, "../../testdata/goldens/README.json")), &goldens))
+	assert.Equal(t, pin["UPSTREAM_COMMIT"], goldens.Commit, "testdata/goldens were made at another commit: make goldens")
+	assert.Equal(t, pin["UPSTREAM_TREE"], goldens.Tree, "testdata/goldens were made from another tree: make goldens")
+}
+
+// Every number setting's range, as the settings package enforces it, is the one --help, the
+// README and server.json state.
+func TestEverySettingRangeIsDocumented(t *testing.T) {
+	readme := readText(t, "../../README.md")
+	registry := readText(t, "../../server.json")
+	usage := readText(t, "../../cmd/nvidia-attribution-mcp/main.go")
+
+	for name, bound := range settings.Bounds() {
+		if name == settings.EnvServiceUID {
+			continue // a uid, not a tunable range
+		}
+
+		dash := fmt.Sprintf("%d-%d", bound.Min, bound.Max)
+
+		row := regexp.MustCompile("(?m)^\\| `" + name + "` \\|.*$").FindString(readme)
+		require.NotEmpty(t, row, name)
+		assert.Contains(t, row, " "+dash, "README row of %s", name)
+
+		line := regexp.MustCompile("(?m)^  " + name + " .*$").FindString(usage)
+		assert.Contains(t, line, " "+dash, "--help line of %s", name)
+
+		description := regexp.MustCompile(`"name": "` + name + `",\s*"description": "([^"]*)"`).FindStringSubmatch(registry)
+		require.NotNil(t, description, name)
+		assert.Contains(t, description[1], fmt.Sprintf("%d to %d", bound.Min, bound.Max), "server.json %s", name)
+
+		if bound.Default >= 0 {
+			assert.Contains(t, row, fmt.Sprintf("| `%d` |", bound.Default), "README default of %s", name)
+			assert.Contains(t, description[1], fmt.Sprintf("Default %d", bound.Default), "server.json default of %s", name)
+		}
+	}
 }

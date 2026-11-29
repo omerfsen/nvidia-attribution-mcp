@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -96,6 +97,29 @@ var (
 	maxJobMiB        = intSetting{EnvMaxJobMiB, 1, 512, 64}
 	cacheMiB         = intSetting{EnvCacheMiB, 0, 256, 64}
 )
+
+// Bound is one number setting's range and default, for the docs and the tests that check
+// them. Default is -1 for a setting that is unset by default.
+type Bound struct {
+	Min, Max, Default int64
+}
+
+// Bounds lists every number setting's range.
+func Bounds() map[string]Bound {
+	out := map[string]Bound{}
+	for _, setting := range []intSetting{
+		gpusPerNode, serviceUID, diagnoseInterval, requestTimeout, callTimeout, maxFileMiB, maxJobMiB, cacheMiB,
+	} {
+		fallback := setting.fallback
+		if fallback <= 0 && setting.name != EnvCacheMiB {
+			fallback = -1
+		}
+
+		out[setting.name] = Bound{Min: setting.min, Max: setting.max, Default: fallback}
+	}
+
+	return out
+}
 
 var known = map[string]bool{
 	EnvLogRoot: true, EnvGPUsPerNode: true, EnvServiceURL: true, EnvServiceUID: true,
@@ -203,6 +227,12 @@ func Load(environ []string) (Settings, error) {
 		if !s.ServiceConfigured() {
 			problems = append(problems, EnvServiceUID+" needs "+EnvServiceURL)
 		}
+
+		// The socket owner check reads /proc/net: elsewhere every call would be refused as
+		// wrong_owner, which says something else holds the port.
+		if goos != "linux" {
+			problems = append(problems, EnvServiceUID+" needs Linux: the socket owner check reads /proc/net")
+		}
 	}
 
 	s.DiagnoseInterval = time.Duration(read(diagnoseInterval)) * time.Second
@@ -227,6 +257,9 @@ func Load(environ []string) (Settings, error) {
 
 	return s, nil
 }
+
+// goos is runtime.GOOS; a test sets it.
+var goos = runtime.GOOS
 
 func match2(match []string) string {
 	if len(match) < 3 {

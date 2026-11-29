@@ -20,6 +20,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -112,6 +113,9 @@ type Server struct {
 	cache    *cache
 	config   Config
 	inFlight sync.WaitGroup
+	// One describe_job inventory at a time: a job at the server's limits costs tens of MiB
+	// to list, and the call limiter alone would let 20 run at once.
+	describing chan struct{}
 	// One diagnosis at a time: a second caller is refused, not queued.
 	diagnosing sync.Mutex
 	// Set while diagnosing is held, so attribution_service_status never touches the mutex.
@@ -140,14 +144,15 @@ func New(shutdown context.Context, config Config, root LogRoot, client *svcclien
 				Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 			},
 		),
-		root:     root,
-		client:   client,
-		audit:    audit,
-		shutdown: shutdown,
-		config:   config,
-		calls:    rate.NewLimiter(callsPerSecond, callBurst),
-		diagnose: rate.NewLimiter(rate.Every(interval), 1),
-		cache:    newCache(config.Settings.CacheBytes, config.Now),
+		root:       root,
+		client:     client,
+		audit:      audit,
+		shutdown:   shutdown,
+		config:     config,
+		calls:      rate.NewLimiter(callsPerSecond, callBurst),
+		diagnose:   rate.NewLimiter(rate.Every(interval), 1),
+		cache:      newCache(config.Settings.CacheBytes, config.Now),
+		describing: make(chan struct{}, 1),
 	}
 	server.mcp.AddReceivingMiddleware(receive, server.guardCalls)
 	server.register()
@@ -220,6 +225,9 @@ var errTooManyCalls = &toolError{Kind: "too_many_calls", Next: "at most 10 tool 
 // its arguments, so a call the schema refuses is limited too; bounds every error a call
 // returns (boundError); and gives every attribution_diagnose_job call an audit line,
 // including one the rate limit, the schema or a panic ended before the handler wrote one.
+// It sees only calls whose params the SDK could decode: StdioTransport answers the others
+// itself with a fixed error (callParamsError), so those run no tool and are neither limited
+// nor audited.
 func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
 	return func(ctx context.Context, method string, request mcp.Request) (mcp.Result, error) {
 		call, ok := request.(*mcp.CallToolRequest)
@@ -239,7 +247,7 @@ func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
 		}
 
 		if !diagnose {
-			return boundError(next(ctx, method, request))
+			return plainText(boundError(next(ctx, method, request)))
 		}
 
 		logged := &atomic.Bool{}
@@ -261,8 +269,53 @@ func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
 			s.logDiagnose(ctx, auditInput(call.Params.Arguments), unloggedOutcome(result, err), start)
 		}
 
-		return boundError(result, err)
+		return plainText(boundError(result, err))
 	}
+}
+
+// plainText writes a result's JSON again without HTML escaping. go-sdk marshals the result
+// with encoding/json's default, so the text block a client hands the model would show every
+// < and > of the <untrusted-text-...> fence as \u003c and \u003e, and the model would never
+// see the delimiter the instructions name. The JSON stays the same value.
+func plainText(result mcp.Result, err error) (mcp.Result, error) {
+	call, ok := result.(*mcp.CallToolResult)
+	if err != nil || !ok || call == nil || call.IsError {
+		return result, err
+	}
+
+	structured, ok := call.StructuredContent.(json.RawMessage)
+	if !ok || !bytes.ContainsAny(structured, "\\") {
+		return result, nil
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(structured))
+	decoder.UseNumber()
+
+	var value any
+	if decoder.Decode(&value) != nil {
+		return result, nil
+	}
+
+	var out bytes.Buffer
+
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+
+	if encoder.Encode(value) != nil {
+		return result, nil
+	}
+
+	plain := bytes.TrimSuffix(out.Bytes(), []byte("\n"))
+
+	for i, content := range call.Content {
+		if text, ok := content.(*mcp.TextContent); ok && text.Text == string(structured) {
+			call.Content[i] = &mcp.TextContent{Text: string(plain)}
+		}
+	}
+
+	call.StructuredContent = json.RawMessage(plain)
+
+	return call, nil
 }
 
 // kindUnexpected is the kind of a failure this server did not plan for.
