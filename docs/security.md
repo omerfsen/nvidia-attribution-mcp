@@ -217,3 +217,9 @@ Re-checked against the 2026-07-28 spec's security considerations: none of these 
 - `attribution_describe_job` still reads every entry of a directory it lists, without a cap and without
   following a cancel: a directory of 400,000 entries costs about a CPU-second per call. One call runs at a
   time and the others are refused after 2 s, so this costs time, not memory.
+- **Open owner decision: the memory headroom at `ATTRIBUTION_MCP_MAX_FILE_MIB=64`.** Measured on the build
+  machine under the manifest's 384 MiB, the syslog worst case (one 64 MiB window of a syslog file, and four
+  such files in one job) peaked at 377-380 MiB of the 384 MiB (`memory.peak`, three runs of five diagnoses
+  each); no run was OOM-killed. That is 4-7 MiB of headroom. The default (8 MiB) is far below it. Whether
+  to lower the setting's maximum, raise `--memory`, or keep both is the owner's call; the limit is not
+  changed here.
