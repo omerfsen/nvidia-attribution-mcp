@@ -846,6 +846,32 @@ func TestCacheOffMeansNoChain(t *testing.T) {
 	assert.Contains(t, text(chain), "will not help")
 }
 
+// With the cache off, the chain says so before any diagnosis has run: there is nothing a
+// diagnosis could leave behind, so it must not send the model to run one.
+func TestCacheOffChainBeforeAnyDiagnosis(t *testing.T) {
+	s := scenarioByName(t, "xid-79-host-log")
+	s.setup.CacheMiB = -1
+
+	chain := startScenario(t, s).call(t, "attribution_get_symptom_chain", map[string]any{"job": "job-xid"})
+	assert.Equal(t, "chain_unavailable", errorKind(t, chain))
+	assert.Contains(t, text(chain), "the verdict cache is off")
+}
+
+// A diagnosis too large to cache, with the cache on, leaves a chain refusal that names that
+// reason, not the cache being off and not a missing diagnosis.
+func TestTooLargeToCacheChain(t *testing.T) {
+	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+	h.server.cache = newCache(1, h.server.config.Now)
+
+	out := structured[DiagnoseOutput](t, h.call(t, "attribution_diagnose_job", map[string]any{"job": "job-xid"}))
+	require.Contains(t, out.Caveats, verdict.CaveatNotCached)
+
+	chain := h.call(t, "attribution_get_symptom_chain", map[string]any{"job": "job-xid"})
+	assert.Equal(t, "chain_unavailable", errorKind(t, chain))
+	assert.Contains(t, text(chain), "too large to cache")
+	assert.NotContains(t, text(chain), "cache is off")
+}
+
 // After a cache hit on an older diagnosis, the chain shows that diagnosis, the one diagnose
 // just returned, not the last one that ran.
 func TestChainFollowsTheDiagnosisLastReturned(t *testing.T) {
