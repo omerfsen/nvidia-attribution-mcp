@@ -29,8 +29,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/catalog"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/entries"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/logroot"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/output"
+	"github.com/omerfsen/nvidia-attribution-mcp/pkg/svcclient"
 	"github.com/omerfsen/nvidia-attribution-mcp/pkg/verdict"
 )
 
@@ -745,4 +747,23 @@ func TestListJobsWithWarningsFitsTheCap(t *testing.T) {
 	require.Len(t, out.Jobs, 25)
 	assert.Len(t, out.Jobs[0].Warnings, logroot.MaxGlanceWarnings+1)
 	assert.LessOrEqual(t, len(raw(t, result)), output.MaxResultBytes)
+}
+
+// A loss among the warnings left out past logroot.MaxWarnings reaches pkg/verdict, which marks
+// the diagnosis partial; the count of dropped warnings does too.
+func TestADroppedLossReachesTheVerdict(t *testing.T) {
+	h := startScenario(t, scenarioByName(t, "xid-79-host-log"))
+
+	index, _ := h.root.Index()
+	row, ok := index.Job("job-xid")
+	require.True(t, ok)
+
+	for _, lossDropped := range []bool{true, false} {
+		inv := &logroot.Inventory{Row: row, Skipped: map[string]int{}, WarningsDropped: 3, LossDropped: lossDropped}
+		in := h.server.projectInput(row, inv, entries.NewConnector(h.server.root, inv), &svcclient.Outcome{},
+			&verdict.Response{})
+
+		assert.Equal(t, lossDropped, in.WarningsDroppedLoss)
+		assert.Equal(t, 3, in.WarningsDropped)
+	}
 }
