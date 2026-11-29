@@ -164,13 +164,18 @@ e2e-image: image
 		E2E_RESULTS=$(CURDIR)/docs/test-results/$(RESULTS_LABEL) \
 		$(GO) test -tags 'e2e image' -p 1 -count=1 -v -timeout 20m -run '^TestImage' ./tests/e2e/
 
-# GOGC=off: the Go collector crashed under qemu user emulation in the sibling server. Slow on
+# GOGC=off: the Go collector crashed under qemu user emulation in the sibling server. With it off
+# a test binary only grows (the server's passed 2.4 GiB), so GOMEMLIMIT starts the collector near
+# the limit instead, the container is capped at RACE_MEMORY, and one package runs at a time. Slow on
 # the build machine: run it alone.
+RACE_MEMORY ?= 3g
+RACE_PKGS ?= ./...
 test-race-amd64:
 	go mod download
-	docker run --rm --platform linux/amd64 --network=none -e GOGC=off -e GOTOOLCHAIN=local -e GOFLAGS=-mod=mod \
+	docker run --rm --platform linux/amd64 --network=none --memory=$(RACE_MEMORY) -e GOGC=off \
+		-e GOMEMLIMIT=2000MiB -e GOTOOLCHAIN=local -e GOFLAGS=-mod=mod \
 		-e GOCACHE=/tmp/gocache -v "$(CURDIR)":/src:ro -v "$$(go env GOMODCACHE)":/go/pkg/mod:ro -w /src \
-		$(RACE_IMAGE) go test -race -count=1 -timeout 90m ./...
+		$(RACE_IMAGE) go test -race -p 1 -count=1 -timeout 120m $(RACE_PKGS)
 
 # mcp-scanner starts the binary on an empty log root, with a Service URL so all seven tools are
 # listed; it only reads tools/list.

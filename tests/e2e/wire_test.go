@@ -125,7 +125,8 @@ func TestItSpeaksTheLatestProtocol(t *testing.T) {
 	require.NoError(t, raw.stdin.Close())
 
 	select {
-	case <-raw.exited:
+	case err := <-raw.exited:
+		t.Logf("the server exited: %v", err)
 	case <-time.After(30 * time.Second):
 		assert.Fail(t, "the server must exit when stdin closes")
 	}

@@ -12,8 +12,9 @@
 #   - e2e-service: the real Attribution Service, built from the pinned upstream commit
 #     (never pushed), then make e2e, make evals and make e2e-image (the server's image run by
 #     deploy/mcp.sh, the permission manifest). On main, nightly, by hand, and on PRs that
-#     touch the log reader, the connector, the Service client, the verdict projector, the
-#     pin, the e2e suites or the run scripts. Results are uploaded, not compared: they carry
+#     touch the log reader, the connector, the wire shapes, the Service client, the verdict
+#     projector, the tool handlers, the binary, the pin, the e2e suites, the test data or the
+#     run scripts. Results are uploaded, not compared: they carry
 #     fresh timings each run.
 #   - govulncheck: fails only on a vulnerability the code can reach.
 # Trivy (image and dependencies) runs in docker.yml, OSV and gitleaks in security.yml.
@@ -99,9 +100,12 @@ jobs:
             e2e=false
             if [[ $PR =~ ^[0-9]+$ ]] && files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename') \
                 && [ -n "$files" ] && [ "$(wc -l <<<"$files")" -lt 3000 ]; then
-              # The log reader, the connector, the Service client, the verdict projector, the
-              # pin, the suites that run against the Service, and the run scripts.
-              if grep -Eq '^(pkg/(logroot|entries|svcclient|verdict)/|internal/upstream/|lab/service/|tests/(e2e|evals)/|deploy/|Dockerfile$|docs/evals/)' <<<"$files"; then e2e=true; fi
+              # The log reader, the connector (entries and isotime), the wire shapes, the Service
+              # client, the verdict projector, the tool handlers and the binary's wiring (the
+              # owner check, the interval, the caps and timeouts reach the code only there),
+              # the pin, the suites that run against the Service and what they read, and the
+              # run scripts.
+              if grep -Eq '^(cmd/|pkg/(logroot|entries|isotime|wire|svcclient|verdict|server)/|internal/upstream/|lab/service/|tests/(e2e|evals)/|testdata/|deploy/|Dockerfile$|docs/evals/)' <<<"$files"; then e2e=true; fi
               if grep -Eq '(^|/)go\.(mod|sum)$' <<<"$files"; then deps=true; fi
             else
               echo "::notice::No complete file list for this PR; every PR-only job runs"

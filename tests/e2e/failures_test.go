@@ -312,7 +312,8 @@ func TestANeverAnsweringAddress(t *testing.T) {
 		require.NoError(t, raw.stdin.Close())
 
 		select {
-		case <-raw.exited:
+		case err := <-raw.exited:
+			t.Logf("the server exited: %v", err)
 		case <-time.After(20 * time.Second):
 			require.FailNow(t, "the server did not exit after stdin closed")
 		}

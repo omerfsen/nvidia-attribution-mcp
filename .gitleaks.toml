@@ -1,0 +1,15 @@
+# gitleaks reads this file from the repository root (security.yml scans "."). It keeps every
+# default rule and allows one false positive: the generic-api-key rule reads the import line
+# `from nvidia_attribution_client import ApiClient, ObservationV2` in lab/goldens/gen.py as a
+# key assignment ("Api" the keyword, "," the operator, "ObservationV2" the value). The line is
+# in the history, so only an allowlist can clear it; the path and the exact text must both
+# match, so the same text anywhere else is still reported.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "an import line in the goldens generator, not a key"
+condition = "AND"
+paths = ['''^lab/goldens/gen\.py$''']
+regexTarget = "line"
+regexes = ['''from nvidia_attribution_client import ApiClient, ObservationV2\b''']
