@@ -247,7 +247,8 @@ func TestRunPassesTheSettingsToTheReader(t *testing.T) {
 		_ = stdoutReader.Close()
 
 		select {
-		case <-done:
+		case err := <-done:
+			t.Logf("run returned: %v", err)
 		case <-time.After(30 * time.Second):
 			t.Error("run did not stop")
 		}

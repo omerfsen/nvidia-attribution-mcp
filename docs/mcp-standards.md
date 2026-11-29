@@ -32,7 +32,7 @@ CI runs it on every PR and again on dependency PRs, with the raw wire test.
 | [Stop work on `notifications/cancelled`](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/cancellation.md) | SHOULD | Yes: no new request starts; the one in flight may finish within 5 s, then the session is deleted | `TestCancelWaitsForInFlightIngest`, `TestCancelGraceRunsOutThenDeletes`, `TestANeverAnsweringAddress` (e2e) |
 | Send no reply to a cancelled request | SHOULD on that page, MUST on the stdio page | Yes. go-sdk v1.8.0 sends one; `StdioTransport` in `protocol.go` drops it | `TestACancelledRequestGetsNoReply` |
 | [Parse error](https://www.jsonrpc.org/specification#error_object) for a line that is not JSON, and the session goes on | JSON-RPC | Yes: -32700 | `TestABadLineGetsAnErrorAndTheSessionGoesOn`, `TestLineErrors`, `TestItSpeaksTheLatestProtocol` (e2e) |
-| No JSON-RPC batches: batching left MCP at revision 2025-06-18 | Spec | Yes: an array line gets one fixed -32600 error and runs nothing, at every negotiated version (go-sdk v1.8.0 would run it and quote undecodable members back in full) | `TestBatchesAreRefusedWithABoundedReply`, `TestLineErrors` |
+| No JSON-RPC batches: batching left MCP at revision 2025-06-18 | Spec | Yes: an array line gets one fixed -32600 error and runs nothing, at every negotiated version, and no revision that requires batches is offered (go-sdk v1.8.0 would run it and quote undecodable members back in full) | `TestBatchesAreRefusedWithABoundedReply`, `TestLineErrors` |
 | `"arguments": null` does not crash the server | Robustness | Yes: read as `{}`. go-sdk v1.8.0 with jsonschema-go v0.4.3 panics on it for tools with defaults; the guard stays until a stable go-sdk has the fix | `TestNullArgumentsBecomeAnEmptyObject`, `TestItSpeaksTheLatestProtocol` (e2e) |
 | Methods not in the capabilities are not found | Implied | Yes: `resources/*` and `prompts/*` answer -32601 | `TestUndeclaredMethodsAreNotFound`, `TestItSpeaksTheLatestProtocol` (e2e) |
 | [Deterministic tool order](https://modelcontextprotocol.io/specification/2026-07-28/server/tools.md) | SHOULD | Yes | `TestItSpeaksTheLatestProtocol` (e2e) |
@@ -40,7 +40,7 @@ CI runs it on every PR and again on dependency PRs, with the raw wire test.
 | Structured results also come as text | SHOULD | Yes | same |
 | Do not add deprecated [logging](https://modelcontextprotocol.io/specification/2026-07-28/deprecated.md) | SHOULD NOT | Yes: the SDK's default is overridden | `TestCapabilitiesAreOnlyTools` |
 | Advertise `listChanged` only if the list changes | Implied | Not advertised: the list is fixed at start | same |
-| Older revisions through `initialize` | MAY | Offered by go-sdk v1.8.0; not tested here | |
+| Older revisions through `initialize` | MAY | 2025-06-18 and later only, set in `ServerOptions.SupportedProtocolVersions`. Earlier revisions say a receiver MUST accept batches, so they are not offered: a client asking for one is answered with a supported revision. Negotiation tested; the older revisions' behaviour is not | `TestRevisionsWithBatchesAreNotNegotiated` |
 
 ## Tools
 

@@ -92,7 +92,7 @@ func renderTools(t *testing.T, init *mcp.InitializeResult, tools []*mcp.Tool) st
 	fmt.Fprint(&out, "| Field | Value |\n|---|---|\n")
 	fmt.Fprintf(&out, "| Name | `%s` |\n", init.ServerInfo.Name)
 	fmt.Fprint(&out, "| Transport | stdio |\n")
-	fmt.Fprintf(&out, "| Protocol versions | %s |\n", codeList(mcp.SupportedProtocolVersions()))
+	fmt.Fprintf(&out, "| Protocol versions | %s |\n", codeList(protocolVersions()))
 	fmt.Fprintf(&out, "| Capabilities | %s |\n", codeList(capabilities(t, init)))
 	fmt.Fprint(&out, "| Resources and prompts | none |\n")
 	fmt.Fprintf(&out, "| Attribution Service API | `%s` (`/v2` only) |\n", svcclient.PinnedVersion)

@@ -1069,9 +1069,9 @@ evals. No server code changed in this stage; the binary under test is commit `52
 - Not run: SIGKILL (no ledger in v0.1.0), the image e2e and the permission manifest (no image yet), CI, the
   generated hostile jobs other than the injection job, amd64, the race detector.
 
-## Step 4b: E2E fixes after the advisor's gate (2026-11-28)
+## Step 4b: E2E fixes after review (2026-11-28)
 
-The advisor gated step 4 and found the SIGTERM test and the corpus test weaker than claimed. Each point was
+A review of step 4 found the SIGTERM test and the corpus test weaker than claimed. Each point was
 checked against the code before changing anything; every one was right. No server code changed; the binary
 under test is commit `dd92161`.
 
@@ -1094,7 +1094,7 @@ under test is commit `dd92161`.
   `evals.json` had no leak check. The machine label was the constant `build machine (arm64)`.
 - **The leak proof** read the Service's counters after the test's own DELETEs.
 - **The Service-log check** passed without reading the log when `LAB_CONTAINER` was unset.
-- **The owner check against uid 10001** was said to need the server's image; the advisor ran it with a stock
+- **The owner check against uid 10001** was said to need the server's image; a reviewer ran it with a stock
   image in the Service's network namespace, and so does the new test.
 
 ### What changed
@@ -1129,7 +1129,7 @@ under test is commit `dd92161`.
   recipe); the edit was made with the editor instead. Nothing was run.
 - Both clean Pass jobs carry the caveat `catalog_entry_missing`. Not looked into in this step.
 - The root line of 0067 and 0068 moved again (lines 8 and 5 this run; 4 and 5 committed before; 9 and 9 in
-  the advisor's run), as step 4 found. The named-substring rule covers every one of the eight lines.
+  the reviewer's run), as step 4 found. The named-substring rule covers every one of the eight lines.
 - `docs/design.md` stays untracked.
 
 ### Mutations (overlay builds kept in the scratchpad, never in the repo)
@@ -1461,7 +1461,7 @@ The review's own probe scripts, run against the rebuilt `nvidia-attribution-mcp:
 
 ## Step 7: Recheck fixes (2026-11-29)
 
-An independent recheck found the items below. Each was checked against the code first; all held. Every fix
+A second review found the items below. Each was checked against the code first; all held. Every fix
 has a test that fails without it (checked by reverting the fix and running the test).
 
 ### Fixes
@@ -1504,3 +1504,13 @@ has a test that fails without it (checked by reverting the fix and running the t
   `make e2e-image`: passes, 24.3 s. The results were set aside between runs so each build saw a clean tree;
   every file now names `b2563a4`.
 - Not run: the race detector (`make test-race-amd64` takes about an hour under emulation).
+
+## Step 8: Final review fixes (2026-11-29)
+
+- CI pins golangci-lint v2.15.0, which flags an unchecked receive in `TestRunPassesTheSettingsToTheReader` that
+  v2.14.0 on the build machine does not. Fixed, and linted with a v2.15.0 build.
+- The server offered every revision go-sdk v1.8.0 knows, back to 2024-11-05, but refuses batches, which revisions
+  before 2025-06-18 say a receiver MUST accept. It now offers 2025-06-18 and later only
+  (`ServerOptions.SupportedProtocolVersions`); a client asking for an older one is answered with a supported
+  revision. `TestRevisionsWithBatchesAreNotNegotiated` fails with the option removed.
+- README states the project is independent of NVIDIA.

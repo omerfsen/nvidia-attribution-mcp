@@ -142,6 +142,8 @@ func New(shutdown context.Context, config Config, root LogRoot, client *svcclien
 				// The tool list never changes. Without this the SDK also advertises logging, which
 				// the spec deprecates: this server logs to stderr.
 				Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+				// Revisions before 2025-06-18 require JSON-RPC batches, which this server refuses.
+				SupportedProtocolVersions: protocolVersions(),
 			},
 		),
 		root:       root,
@@ -547,4 +549,20 @@ func serviceError(tool string, err error) error {
 	slog.Error("a tool failed", "tool", tool, "error", err)
 
 	return refuse(kindUnexpected, nextStepLog)
+}
+
+// oldestProtocol is the oldest revision offered: the first one without JSON-RPC batches.
+const oldestProtocol = "2025-06-18"
+
+// protocolVersions is the SDK's list from oldestProtocol on. Revisions are dates, so
+// they compare as strings.
+func protocolVersions() []string {
+	var versions []string
+	for _, v := range mcp.SupportedProtocolVersions() {
+		if v >= oldestProtocol {
+			versions = append(versions, v)
+		}
+	}
+
+	return versions
 }

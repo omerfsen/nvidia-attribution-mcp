@@ -151,6 +151,16 @@ type rawStdio struct {
 func connectRaw(t *testing.T, h *harness) *rawStdio {
 	t.Helper()
 
+	raw, reply := connectRawAt(t, h, "2025-06-18")
+	assert.Contains(t, reply, `"id":1,"result"`)
+
+	return raw
+}
+
+// connectRawAt initializes at the given protocol revision and returns the initialize reply.
+func connectRawAt(t *testing.T, h *harness, version string) (*rawStdio, string) {
+	t.Helper()
+
 	stdinReader, stdinWriter := io.Pipe()
 	stdoutReader, stdoutWriter := io.Pipe()
 
@@ -177,12 +187,12 @@ func connectRaw(t *testing.T, h *harness) *rawStdio {
 		}
 	}()
 
-	raw.send(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",`+
+	raw.send(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+version+`",`+
 		`"capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`)
-	assert.Contains(t, raw.next(t), `"id":1,"result"`)
+	reply := raw.next(t)
 	raw.send(t, `{"jsonrpc":"2.0","method":"notifications/initialized"}`)
 
-	return raw
+	return raw, reply
 }
 
 func (r *rawStdio) send(t *testing.T, line string) {
@@ -363,4 +373,24 @@ func TestBoundErrorReplyKeepsTheCode(t *testing.T) {
 
 	_, ok = boundErrorReply(&jsonrpc.Response{ID: id(4), Result: json.RawMessage(`{}`)})
 	assert.False(t, ok)
+}
+
+// Revisions before 2025-06-18 require JSON-RPC batches, which this server refuses, so a
+// client asking for one is answered with a revision the server does support.
+func TestRevisionsWithBatchesAreNotNegotiated(t *testing.T) {
+	assert.NotContains(t, protocolVersions(), "2025-03-26")
+	assert.NotContains(t, protocolVersions(), "2024-11-05")
+	assert.Contains(t, protocolVersions(), "2025-06-18")
+
+	for _, old := range []string{"2025-03-26", "2024-11-05"} {
+		_, reply := connectRawAt(t, start(t, setup{noService: true}), old)
+
+		var answer struct {
+			Result struct {
+				ProtocolVersion string `json:"protocolVersion"`
+			} `json:"result"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(reply), &answer), reply)
+		assert.GreaterOrEqual(t, answer.Result.ProtocolVersion, oldestProtocol, "asked for %s", old)
+	}
 }

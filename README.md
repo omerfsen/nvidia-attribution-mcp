@@ -10,6 +10,8 @@ The server changes no file and has no tool that acts on a node. A diagnosis send
 the Service in a session of its own and deletes that session afterwards. Draining a node or rerunning a
 job belongs to the scheduler or to a person.
 
+This is an independent project. It is not made, endorsed or supported by NVIDIA.
+
 ## How it works
 
 ```text
@@ -54,7 +56,7 @@ Each requirement, its status, the test that proves it and the known gaps are in
 
 | Standard | Version |
 |---|---|
-| [Model Context Protocol](https://modelcontextprotocol.io/specification/latest) | 2026-07-28, through go-sdk v1.8.0, which also offers older revisions back to 2024-11-05 (not tested) |
+| [Model Context Protocol](https://modelcontextprotocol.io/specification/latest) | 2026-07-28, through go-sdk v1.8.0. Older revisions are offered back to 2025-06-18 (not tested); earlier ones need JSON-RPC batches, which this server refuses |
 | [MCP Registry `server.json`](https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/generic-server-json.md) | 2025-12-11, valid (`mcp-publisher validate`), not published yet |
 | [AGENTS.md](https://agents.md) | [AGENTS.md](AGENTS.md), imported by `CLAUDE.md` |
 | [Agent Skills](https://agentskills.io/home) | [skills/nvidia-attribution](skills/nvidia-attribution/SKILL.md) |

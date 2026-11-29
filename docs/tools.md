@@ -17,7 +17,7 @@ call the input schema refuses gets `invalid_arguments` with what failed cut to 2
 |---|---|
 | Name | `nvidia-attribution` |
 | Transport | stdio |
-| Protocol versions | `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05` |
+| Protocol versions | `2026-07-28`, `2025-11-25`, `2025-06-18` |
 | Capabilities | `tools` |
 | Resources and prompts | none |
 | Attribution Service API | `2.0.0` (`/v2` only) |
