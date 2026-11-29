@@ -206,6 +206,8 @@ func TestEvidenceStatusFollowsUpstream(t *testing.T) {
 			in: Input{Sources: []SourceReport{{Source: "applog"}, {Source: "syslog"}}}},
 		{name: "all ok", status: StatusComplete, basis: BasisWorkloadLogs,
 			in: Input{Sources: []SourceReport{{Source: "applog"}}, Observations: []Observation{delivered("applog", 1, 3)}}},
+		{name: "syslog only", status: StatusComplete, basis: BasisHostLogsOnly,
+			in: Input{Sources: []SourceReport{{Source: "syslog"}}, Observations: []Observation{delivered("syslog", 1, 3)}}},
 		{name: "a source with no files", status: StatusPartial, basis: BasisWorkloadLogs,
 			in: Input{Sources: []SourceReport{{Source: "applog"}, {Source: "syslog"}},
 				Observations: []Observation{delivered("applog", 1, 3)}}},
@@ -223,6 +225,14 @@ func TestEvidenceStatusFollowsUpstream(t *testing.T) {
 		{name: "an empty file does not", status: StatusComplete, basis: BasisWorkloadLogs,
 			in: Input{Sources: []SourceReport{{Source: "applog", Skipped: map[string]int{"empty": 1}}},
 				Observations: []Observation{delivered("applog", 1, 3)}}},
+		{name: "only the warnings_truncated mark", status: StatusComplete, basis: BasisWorkloadLogs,
+			in: Input{Sources: []SourceReport{{Source: "applog"}}, Observations: []Observation{delivered("applog", 1, 3)},
+				Warnings: []Warning{{Resource: "syslog/j/n", Kind: "writable_dir"},
+					{Resource: "applog+syslog", Kind: KindWarningsTruncated}}, WarningsDropped: 44}},
+		{name: "a loss left out past the bound", status: StatusComplete, basis: BasisWorkloadLogs, partial: true,
+			in: Input{Sources: []SourceReport{{Source: "applog"}}, Observations: []Observation{delivered("applog", 1, 3)},
+				Warnings: []Warning{{Resource: "applog+syslog", Kind: KindWarningsTruncated}}, WarningsDropped: 1,
+				WarningsDroppedLoss: true}},
 		{name: "unsent files fail", status: StatusPartial, basis: BasisWorkloadLogs, partial: true,
 			in: Input{Sources: []SourceReport{{Source: "applog", Unsent: 2}}, StoppedBy: "storage_full",
 				Observations: []Observation{delivered("applog", 1, 3)}}},
@@ -253,6 +263,20 @@ func TestABadVerdictIsNeverAPass(t *testing.T) {
 	assert.Equal(t, "pass", v.TerminalState)
 	assert.Contains(t, v.Caveats, CaveatPassWithoutEvidence)
 	assert.False(t, v.Partial, "nothing was lost; there was nothing")
+
+	// The other half: a Pass on evidence that reached the Service only in part. Entries were
+	// read, so this is not "nothing to read"; the caveat says the pass is not a clean bill.
+	passOn := strings.Replace(pass, `"observation_context":[]`, `"observation_context":[1]`, 1)
+	resp, err = Decode([]byte(passOn))
+	require.NoError(t, err)
+
+	id := int64(1)
+	cut := Project(resp, &Input{Lines: map[LineKey]Line{}, Sources: []SourceReport{{Source: "applog", FilesCut: 1}},
+		Observations: []Observation{{ID: &id, State: ObservationDelivered, Source: "applog", Accepted: 3}}})
+	assert.Equal(t, StatusPartial, cut.Evidence.Status)
+	assert.Equal(t, BasisWorkloadLogs, cut.Evidence.Basis)
+	assert.Contains(t, cut.Caveats, CaveatPassWithoutEvidence)
+	assert.True(t, cut.Partial)
 }
 
 // A file_ref needs the cited line to be there: a line that does not hold the site's text,
@@ -452,8 +476,58 @@ func TestProjectionStaysLinear(t *testing.T) {
 	view := Project(resp, in)
 	elapsed := time.Since(start)
 
+	budget := time.Second
+	if raceEnabled {
+		budget = 5 * time.Minute // a quadratic projection would still take hours there
+	}
+
 	t.Logf("reply %d bytes, projected in %v", len(body), elapsed)
 	require.NotNil(t, view.Graph)
 	assert.Len(t, view.Graph.Nodes, n)
-	assert.Less(t, elapsed, time.Second)
+	assert.Less(t, elapsed, budget)
+}
+
+// Wanted stays linear too: 160,000 distinct positions in one observation, about what a reply
+// at the 16 MiB cap can cite. Quadratic, this took tens of seconds under the single-flight lock.
+func TestWantedStaysLinear(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds a 13 MiB reply")
+	}
+
+	const n = 160000
+
+	sites := make([]string, 0, n)
+	for i := range n {
+		sites = append(sites, fmt.Sprintf(`{"status":"bad","source":{"observation_id":2,"source":"syslog","pos":%d}}`, i))
+	}
+
+	resp, err := Decode([]byte(`{"model_type":"AttributionResponseV2","verdict":{"attribution_outcome":"Fail InfraHW",` +
+		`"terminal_states":["Fail"]},"symptoms":{"X":[` + strings.Join(sites, ",") + `]},"observation_context":[]}`))
+	require.NoError(t, err)
+
+	budget := 2 * time.Second
+	if raceEnabled {
+		budget = 60 * time.Second
+	}
+
+	start := time.Now()
+	wanted := Wanted(resp)
+	elapsed := time.Since(start)
+
+	t.Logf("%d positions in %v", n, elapsed)
+	assert.Len(t, wanted[2], n)
+	assert.Less(t, elapsed, budget)
+}
+
+// A verdict fetched again without the graph also lost its demoted sites: the reply says so,
+// so demoted_sites 0 does not read as "the Service demoted nothing".
+func TestARefetchSaysTheDemotedSitesAreGone(t *testing.T) {
+	v := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "syslog", 1, 1, "l")+`]`,
+		&Input{JobNodes: []string{"node-a"}, GraphUnavailable: true})
+	assert.Contains(t, v.Caveats, CaveatDecisionGraphUnavail)
+	assert.Contains(t, v.Caveats, CaveatDemotedSitesUnavail)
+
+	whole := project(t, `"X":[`+site("NodeSource", "node-a", "bad", "syslog", 1, 1, "l")+`]`,
+		&Input{JobNodes: []string{"node-a"}})
+	assert.NotContains(t, whole.Caveats, CaveatDemotedSitesUnavail, "a reply that never had a graph kept its sites")
 }

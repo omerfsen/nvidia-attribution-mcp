@@ -43,11 +43,15 @@ const (
 	CaveatStorageFull             = "storage_full"
 	CaveatNodeOutsideJob          = "node_outside_job"
 	CaveatDecisionGraphUnavail    = "decision_graph_unavailable"
-	CaveatVersionSkew             = "version_skew"
-	CaveatCatalogEntryMissing     = "catalog_entry_missing"
-	CaveatEvidenceLineUnmapped    = "evidence_line_unmapped"
-	CaveatNotCached               = "not_cached"
-	CaveatNodePairsUnparsed       = "node_pairs_unparsed"
+	// CaveatDemotedSitesUnavail: the reply was over 16 MiB, so it was fetched again without
+	// the demoted (interesting) sites too; demoted_sites counts and symptoms that had only
+	// demoted sites are missing, not zero.
+	CaveatDemotedSitesUnavail  = "demoted_sites_unavailable"
+	CaveatVersionSkew          = "version_skew"
+	CaveatCatalogEntryMissing  = "catalog_entry_missing"
+	CaveatEvidenceLineUnmapped = "evidence_line_unmapped"
+	CaveatNotCached            = "not_cached"
+	CaveatNodePairsUnparsed    = "node_pairs_unparsed"
 )
 
 // AllCaveats lists every caveat, for the docs and the tool descriptions.
@@ -56,7 +60,7 @@ var AllCaveats = []string{
 	CaveatFilesSkipped, CaveatFilesCut, CaveatFilesChanged, CaveatObservationsFailed,
 	CaveatObservationNotProcessed, CaveatStorageFull, CaveatNodeOutsideJob, CaveatDecisionGraphUnavail,
 	CaveatVersionSkew, CaveatCatalogEntryMissing, CaveatEvidenceLineUnmapped, CaveatNotCached,
-	CaveatNodePairsUnparsed,
+	CaveatNodePairsUnparsed, CaveatDemotedSitesUnavail,
 }
 
 // Evidence status and basis values.
@@ -68,6 +72,7 @@ const (
 	BasisSchedulerOnly = "scheduler_state_only"
 	BasisHostLogs      = "host_logs"
 	BasisWorkloadLogs  = "workload_logs_only"
+	BasisHostLogsOnly  = "host_logs_only"
 )
 
 // The per-source ingestion report statuses (upstream's orchestrator._ingestion_report).
@@ -163,7 +168,9 @@ type Input struct {
 	Warnings     []Warning
 	// WarningsDropped counts warnings left out of Warnings past the inventory's bound.
 	WarningsDropped int
-	VersionSkew     bool
+	// WarningsDroppedLoss: one of those was a loss, not an empty file or a writable directory.
+	WarningsDroppedLoss bool
+	VersionSkew         bool
 	// GraphUnavailable: the verdict was fetched again without the decision graph.
 	GraphUnavailable bool
 }
@@ -308,20 +315,19 @@ func (v *View) AddCaveat(caveat string) {
 
 // Wanted lists, for every observation ID the reply cites, the positions it cites. The caller
 // reads those entries again and passes them back in Input.Lines.
+// It is linear in the reply: a reply at the 16 MiB cap cites a few hundred thousand positions.
 func Wanted(resp *Response) map[int64][]int64 {
+	type key struct{ id, pos int64 }
+
 	out := map[int64][]int64{}
+	seen := map[key]bool{}
 
 	add := func(s Source) {
-		if s.Pos == nil {
+		if s.Pos == nil || seen[key{s.ObservationID, *s.Pos}] {
 			return
 		}
 
-		for _, pos := range out[s.ObservationID] {
-			if pos == *s.Pos {
-				return
-			}
-		}
-
+		seen[key{s.ObservationID, *s.Pos}] = true
 		out[s.ObservationID] = append(out[s.ObservationID], *s.Pos)
 	}
 
@@ -392,6 +398,11 @@ func Project(resp *Response, in *Input) *View {
 
 	if in.GraphUnavailable || resp.Graph == nil {
 		p.view.AddCaveat(CaveatDecisionGraphUnavail)
+	}
+
+	// The second fetch drops the demoted sites along with the graph (include_interesting=false).
+	if in.GraphUnavailable {
+		p.view.AddCaveat(CaveatDemotedSitesUnavail)
 	}
 
 	p.symptoms(resp)
@@ -683,7 +694,7 @@ func (p *projector) evidence(resp *Response) {
 		processed[id] = true
 	}
 
-	var allAttempted, accepted int64
+	var allAttempted, accepted, workloadAccepted int64
 
 	lost, statuses := false, []string{}
 
@@ -769,6 +780,10 @@ func (p *projector) evidence(resp *Response) {
 		allAttempted += int64(attempted)
 		accepted += source.EntriesAccepted
 
+		if source.Source == "applog" {
+			workloadAccepted += source.EntriesAccepted
+		}
+
 		statuses = append(statuses, source.Status)
 		ev.Sources = append(ev.Sources, source)
 	}
@@ -803,7 +818,7 @@ func (p *projector) evidence(resp *Response) {
 		}
 	}
 
-	ev.Basis = p.basis(resp, accepted)
+	ev.Basis = p.basis(resp, accepted, workloadAccepted)
 	p.view.Evidence = ev
 }
 
@@ -839,8 +854,9 @@ func anyAttemptedOKOrPartial(sources []SourceEvidence, reports []SourceReport) b
 }
 
 // basis: scheduler_state_only when no entry was accepted; host_logs when the root symptom or
-// a responsible node has a bad syslog site; otherwise workload_logs_only.
-func (p *projector) basis(resp *Response, accepted int64) string {
+// a responsible node has a bad syslog site; otherwise host_logs_only when no workload (applog)
+// entry was accepted, so only host logs were read, and workload_logs_only when one was.
+func (p *projector) basis(resp *Response, accepted, workloadAccepted int64) string {
 	if accepted == 0 {
 		return BasisSchedulerOnly
 	}
@@ -875,6 +891,10 @@ func (p *projector) basis(resp *Response, accepted int64) string {
 				return BasisHostLogs
 			}
 		}
+	}
+
+	if workloadAccepted == 0 {
+		return BasisHostLogsOnly
 	}
 
 	return BasisWorkloadLogs
@@ -930,12 +950,17 @@ func (p *projector) passAndBlameCaveats(resp *Response) {
 	}
 
 	// Partial means evidence this server had did not reach the Service whole: a warning
-	// other than an empty file (upstream skips those too) or a writable directory, or a
-	// loss caveat. A job with no logs at all is not partial; evidence says none.
+	// other than an empty file (upstream skips those too) or a writable directory, kept or
+	// left out past the bound (the warnings_truncated mark itself is no loss), or a loss
+	// caveat. A job with no logs at all is not partial; evidence says none.
 	for _, w := range v.Evidence.Warnings {
-		if w.Kind != "empty" && w.Kind != "writable_dir" {
+		if w.Kind != "empty" && w.Kind != "writable_dir" && w.Kind != KindWarningsTruncated {
 			v.Partial = true
 		}
+	}
+
+	if p.in.WarningsDroppedLoss {
+		v.Partial = true
 	}
 
 	// A source whose sent evidence did not all land (a failed observation, or one the
