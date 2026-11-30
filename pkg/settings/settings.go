@@ -93,7 +93,7 @@ var (
 	diagnoseInterval = intSetting{EnvDiagnoseInterval, 1, 3600, 10}
 	requestTimeout   = intSetting{EnvRequestTimeout, 10, 600, 60}
 	callTimeout      = intSetting{EnvCallTimeout, 30, 1800, 300}
-	maxFileMiB       = intSetting{EnvMaxFileMiB, 1, 64, 8}
+	maxFileMiB       = intSetting{EnvMaxFileMiB, 1, 32, 8}
 	maxJobMiB        = intSetting{EnvMaxJobMiB, 1, 512, 64}
 	cacheMiB         = intSetting{EnvCacheMiB, 0, 256, 64}
 )

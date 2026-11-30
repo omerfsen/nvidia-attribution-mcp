@@ -72,7 +72,7 @@ Environment:
   ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS  1-3600 (default 10), between new diagnoses
   ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS    10-600 (default 60), each Service request
   ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS       30-1800 (default 300), a whole diagnosis
-  ATTRIBUTION_MCP_MAX_FILE_MIB               1-64 (default 8), tail window per file; a window that
+  ATTRIBUTION_MCP_MAX_FILE_MIB               1-32 (default 8), tail window per file; a window that
                                              encodes over 48 MiB is skipped whole (too_large_encoded),
                                              which ordinary logs can reach from about 16 MiB
   ATTRIBUTION_MCP_MAX_JOB_MIB                1-512 (default 64), total per diagnosis

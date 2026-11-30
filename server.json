@@ -118,7 +118,7 @@
         },
         {
           "name": "ATTRIBUTION_MCP_MAX_FILE_MIB",
-          "description": "Tail window sent per log file, 1 to 64 MiB. Default 8.",
+          "description": "Tail window sent per log file, 1 to 32 MiB. Default 8.",
           "isRequired": false
         },
         {

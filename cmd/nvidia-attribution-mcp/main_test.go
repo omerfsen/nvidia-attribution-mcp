@@ -335,8 +335,8 @@ func TestTheLargestWindowFitsTheHeapLimit(t *testing.T) {
 
 	require.Positive(t, memoryMiB)
 
-	s, err := settings.Load([]string{settings.EnvLogRoot + "=/logs", settings.EnvMaxFileMiB + "=64"})
-	require.NoError(t, err, "64 is the largest MAX_FILE_MIB")
+	s, err := settings.Load([]string{settings.EnvLogRoot + "=/logs", settings.EnvMaxFileMiB + "=32"})
+	require.NoError(t, err, "32 is the largest MAX_FILE_MIB")
 
 	worst := 4*s.MaxFileBytes + 48<<20
 	assert.LessOrEqual(t, worst, memoryMiB<<20/100*memoryLimitPercent)

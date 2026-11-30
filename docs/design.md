@@ -479,7 +479,7 @@ Descriptions say what each tool reads and returns, what it changes, and which si
 | `ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS` | 10 | 1-3600 | cache hits do not count |
 | `ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS` | 60 | 10-600 | each Service request |
 | `ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS` | 300 | 30-1800 | a whole diagnosis |
-| `ATTRIBUTION_MCP_MAX_FILE_MIB` | 8 | 1-64 | tail window per file |
+| `ATTRIBUTION_MCP_MAX_FILE_MIB` | 8 | 1-32 (lowered from 64 by the owner on 2026-11-30, for memory headroom) | tail window per file |
 | `ATTRIBUTION_MCP_MAX_JOB_MIB` | 64 | 1-512 | total per diagnosis |
 | `ATTRIBUTION_MCP_EXCERPTS` | off | off, redacted, full | raw text in results; registers log_excerpt |
 | `ATTRIBUTION_MCP_STATE_DIR` | unset | absolute directory, mode 0700, owned by this UID (Unix) | ledger, startup sweep, cleanup tool |

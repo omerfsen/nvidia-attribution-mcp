@@ -201,7 +201,7 @@ one uvicorn worker.
 | `ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS` | `10` | 1-3600, between new diagnoses; cache hits do not count |
 | `ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS` | `60` | 10-600, each Service request; must be shorter than the call timeout |
 | `ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS` | `300` | 30-1800, a whole diagnosis; must be longer than the request timeout |
-| `ATTRIBUTION_MCP_MAX_FILE_MIB` | `8` | 1-64, the tail window sent per file; must not be larger than the job total |
+| `ATTRIBUTION_MCP_MAX_FILE_MIB` | `8` | 1-32, the tail window sent per file; must not be larger than the job total |
 | `ATTRIBUTION_MCP_MAX_JOB_MIB` | `64` | 1-512, the total sent per diagnosis; must not be smaller than the file window |
 | `ATTRIBUTION_MCP_CACHE_MIB` | `64` | 0-256, the verdict cache; 0 turns it off |
 

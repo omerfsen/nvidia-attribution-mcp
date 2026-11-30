@@ -1514,3 +1514,5 @@ has a test that fails without it (checked by reverting the fix and running the t
   (`ServerOptions.SupportedProtocolVersions`); a client asking for an older one is answered with a supported
   revision. `TestRevisionsWithBatchesAreNotNegotiated` fails with the option removed.
 - README states the project is independent of NVIDIA.
+- The owner lowered the `ATTRIBUTION_MCP_MAX_FILE_MIB` maximum from 64 to 32 for memory headroom: at 64 the
+  syslog worst case left 4-7 MiB under the manifest's 384 MiB.

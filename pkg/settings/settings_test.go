@@ -37,7 +37,7 @@ func TestEveryValue(t *testing.T) {
 	s, err := Load([]string{
 		EnvLogRoot + "=/srv/logs", EnvGPUsPerNode + "=8", EnvServiceURL + "=http://[::1]:18000",
 		EnvServiceUID + "=10001", EnvDiagnoseInterval + "=1", EnvRequestTimeout + "=600", EnvCallTimeout + "=1800",
-		EnvMaxFileMiB + "=64", EnvMaxJobMiB + "=512", EnvCacheMiB + "=0",
+		EnvMaxFileMiB + "=32", EnvMaxJobMiB + "=512", EnvCacheMiB + "=0",
 	})
 	require.NoError(t, err)
 
@@ -50,7 +50,7 @@ func TestEveryValue(t *testing.T) {
 	assert.Equal(t, time.Second, s.DiagnoseInterval)
 	assert.Equal(t, 600*time.Second, s.RequestTimeout)
 	assert.Equal(t, 1800*time.Second, s.CallTimeout)
-	assert.Equal(t, int64(64<<20), s.MaxFileBytes)
+	assert.Equal(t, int64(32<<20), s.MaxFileBytes)
 	assert.Equal(t, int64(512<<20), s.MaxJobBytes)
 	assert.Equal(t, int64(0), s.CacheBytes)
 }
@@ -90,7 +90,7 @@ func TestBadValuesStopTheServer(t *testing.T) {
 		"interval 3601":         EnvDiagnoseInterval + "=3601",
 		"request 9":             EnvRequestTimeout + "=9",
 		"call 29":               EnvCallTimeout + "=29",
-		"file 65":               EnvMaxFileMiB + "=65",
+		"file 33":               EnvMaxFileMiB + "=33",
 		"job 513":               EnvMaxJobMiB + "=513",
 		"cache 257":             EnvCacheMiB + "=257",
 		"typo":                  "ATTRIBUTION_MCP_MAX_FILES_MIB=8",
