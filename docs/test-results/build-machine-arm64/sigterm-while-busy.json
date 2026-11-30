@@ -1,0 +1,49 @@
+{
+  "audit": {
+    "attributor_id_present": true,
+    "bytes_sent": 17975915,
+    "duration_ms": 6006,
+    "kind": "cancelled",
+    "observations_failed": 0,
+    "observations_sent": 2,
+    "outcome": "failed",
+    "session": "deleted"
+  },
+  "call_result": {
+    "is_error": true,
+    "message": "calling \"tools/call\": EOF"
+  },
+  "case": "sigterm-while-busy",
+  "claim": "SIGTERM while the Service ingested an 8 MiB observation: the observation in flight at the signal answered 201 after it (the shutdown grace; the audit counts no failed observation), no new one started, the DELETE went after that POST and answered 204, and the process exited.",
+  "exit_after_signal_ms": 5144,
+  "job": {
+    "nodes": 6,
+    "syslog_bytes_per_node": 8388608
+  },
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-29T06:29:05Z",
+  "second_call": {
+    "is_error": true,
+    "message": "busy: a diagnosis is already running and this server does not queue them; call again when it ends (attribution_service_status shows running)"
+  },
+  "server_debug_log": {
+    "delete_after_in_flight_observation_ms": 6,
+    "delete_seconds": 0.007,
+    "delete_status": 204,
+    "in_flight_observation_after_signal_ms": 5132,
+    "in_flight_observation_seconds": 5.73,
+    "observation_statuses": [
+      201,
+      201
+    ]
+  },
+  "service": {
+    "attributions": 0,
+    "creates": 1,
+    "deletes": 1,
+    "final_delete_status": 404,
+    "observations_landed_after": 2,
+    "observations_landed_at_signal": 1
+  },
+  "signal_after_first_observation_ms": 748
+}

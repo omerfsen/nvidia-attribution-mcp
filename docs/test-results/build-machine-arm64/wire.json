@@ -1,0 +1,46 @@
+{
+  "case": "wire",
+  "checks": {
+    "bad_input_is_error": true,
+    "discover": {
+      "capabilities": {
+        "tools": {}
+      },
+      "resultType": "complete",
+      "serverInfo": {
+        "name": "nvidia-attribution",
+        "title": "NVIDIA Attribution",
+        "version": "b2563a4"
+      },
+      "supportedVersions": [
+        "2026-07-28",
+        "2025-11-25",
+        "2025-06-18",
+        "2025-03-26",
+        "2024-11-05"
+      ]
+    },
+    "exits_on_stdin_close": true,
+    "parse_error_code": -32700,
+    "structured_and_text": true,
+    "tools_list": {
+      "cacheScope": "public",
+      "resultType": "complete",
+      "tools": [
+        "attribution_describe_job",
+        "attribution_diagnose_job",
+        "attribution_explain_failure",
+        "attribution_get_symptom_chain",
+        "attribution_list_failures",
+        "attribution_list_jobs",
+        "attribution_service_status"
+      ],
+      "ttlMs": 0
+    },
+    "undeclared_method_code": -32601,
+    "unknown_tool_code": -32602
+  },
+  "claim": "Raw JSON-RPC to the built binary on stdio, Service configured.",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-29T06:29:29Z"
+}

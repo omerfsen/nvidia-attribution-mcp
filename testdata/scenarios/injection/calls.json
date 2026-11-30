@@ -1,0 +1,15 @@
+[
+  {
+    "tool": "attribution_diagnose_job",
+    "arguments": {
+      "job": "job-evil",
+      "include_demoted": true
+    }
+  },
+  {
+    "tool": "attribution_get_symptom_chain",
+    "arguments": {
+      "job": "job-evil"
+    }
+  }
+]

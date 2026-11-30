@@ -1,0 +1,26 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-lost"
+      },
+      "tool": "attribution_diagnose_job",
+      "error": "session_lost: the Service no longer has the session (a restart, an expiry or more than one worker); run the diagnosis again",
+      "is_error": true
+    },
+    {
+      "arguments": {
+        "job": "job-lost"
+      },
+      "tool": "attribution_get_symptom_chain",
+      "error": "no_cached_verdict: no diagnosis of this job in the last 30 minutes is cached; run attribution_diagnose_job first",
+      "is_error": true
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

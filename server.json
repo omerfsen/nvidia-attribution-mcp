@@ -1,0 +1,137 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.omerfsen/nvidia-attribution-mcp",
+  "title": "NVIDIA Attribution",
+  "description": "NVIDIA Attribution verdicts for GPU jobs: why a job failed and which node to blame.",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/omerfsen/nvidia-attribution-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "docker.io/omerfsen/nvidia-attribution-mcp:0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--network",
+          "value": "container:{service_container}",
+          "description": "Join the Attribution Service's network namespace, where it listens on 127.0.0.1:8000. Run the Service with --network=none (deploy/service.sh), so that loopback is the only interface.",
+          "variables": {
+            "service_container": {
+              "description": "The Attribution Service's container name.",
+              "isRequired": true,
+              "default": "attribution-svc"
+            }
+          }
+        },
+        {
+          "type": "named",
+          "name": "--user",
+          "value": "65532:65532"
+        },
+        {
+          "type": "named",
+          "name": "--read-only",
+          "value": "true"
+        },
+        {
+          "type": "named",
+          "name": "--cap-drop",
+          "value": "ALL"
+        },
+        {
+          "type": "named",
+          "name": "--security-opt",
+          "value": "no-new-privileges"
+        },
+        {
+          "type": "named",
+          "name": "--memory",
+          "value": "384m"
+        },
+        {
+          "type": "named",
+          "name": "--cpus",
+          "value": "1"
+        },
+        {
+          "type": "named",
+          "name": "--pids-limit",
+          "value": "64"
+        },
+        {
+          "type": "named",
+          "name": "--mount",
+          "value": "type=bind,src={log_root},dst=/logs,readonly",
+          "description": "The log root (contexts.json, applog/, syslog/), read-only. It must not be group- or world-writable.",
+          "variables": {
+            "log_root": {
+              "description": "Absolute path of the log root on this machine.",
+              "isRequired": true
+            }
+          }
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "ATTRIBUTION_MCP_LOG_ROOT",
+          "description": "The log root inside the container. The image sets /logs, where the mount puts it.",
+          "isRequired": false,
+          "default": "/logs"
+        },
+        {
+          "name": "ATTRIBUTION_MCP_SERVICE_URL",
+          "description": "The Service's /v2 API: http://127.0.0.1:<port> or http://[::1]:<port>, never a host name. When set, attribution_diagnose_job and attribution_get_symptom_chain are listed.",
+          "isRequired": false,
+          "default": "http://127.0.0.1:8000"
+        },
+        {
+          "name": "ATTRIBUTION_MCP_SERVICE_UID",
+          "description": "The user that must own the Service's listening socket; nothing is sent to a listener owned by anyone else. Linux only.",
+          "isRequired": false,
+          "default": "10001"
+        },
+        {
+          "name": "ATTRIBUTION_MCP_GPUS_PER_NODE",
+          "description": "Rank width, 1 to 64, for contexts.json rows without gpus_per_node. Unset: such rows are refused.",
+          "isRequired": false
+        },
+        {
+          "name": "ATTRIBUTION_MCP_DIAGNOSE_INTERVAL_SECONDS",
+          "description": "At least this many seconds between new diagnoses, 1 to 3600. Default 10; cached answers do not count.",
+          "isRequired": false
+        },
+        {
+          "name": "ATTRIBUTION_MCP_REQUEST_TIMEOUT_SECONDS",
+          "description": "Timeout of each Service request, 10 to 600. Default 60.",
+          "isRequired": false
+        },
+        {
+          "name": "ATTRIBUTION_MCP_CALL_TIMEOUT_SECONDS",
+          "description": "Timeout of a whole diagnosis, 30 to 1800. Default 300.",
+          "isRequired": false
+        },
+        {
+          "name": "ATTRIBUTION_MCP_MAX_FILE_MIB",
+          "description": "Tail window sent per log file, 1 to 32 MiB. Default 8.",
+          "isRequired": false
+        },
+        {
+          "name": "ATTRIBUTION_MCP_MAX_JOB_MIB",
+          "description": "Total bytes sent per diagnosis, 1 to 512 MiB. Default 64.",
+          "isRequired": false
+        },
+        {
+          "name": "ATTRIBUTION_MCP_CACHE_MIB",
+          "description": "Verdict cache, 0 to 256 MiB; 0 turns it off. Default 64.",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}

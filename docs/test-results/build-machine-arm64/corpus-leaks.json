@@ -1,0 +1,15 @@
+{
+  "case": "corpus-leaks",
+  "checks": {
+    "audit_lines_ok": 118,
+    "final_delete_not_404": [],
+    "observations_sent_by_audit": 326,
+    "service_2xx_attributions": 118,
+    "service_2xx_creates": 118,
+    "service_2xx_deletes": 118,
+    "service_2xx_observations": 326
+  },
+  "claim": "Every session opened was deleted: the audit lines, a final DELETE of each ID, and the Service's own request counters.",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-29T06:28:58Z"
+}

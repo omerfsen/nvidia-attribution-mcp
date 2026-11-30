@@ -1,0 +1,173 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-full",
+        "sources": [
+          "applog"
+        ]
+      },
+      "result": {
+        "caveats": [
+          "decision_graph_unavailable",
+          "observations_failed",
+          "storage_full"
+        ],
+        "chain_available": false,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "workload_logs_only",
+          "by_source": [
+            {
+              "bytes_sent": 276,
+              "entries_accepted": 2,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 1,
+              "observations_sent": 2,
+              "skipped": [],
+              "source": "applog",
+              "status": "partial"
+            }
+          ],
+          "status": "partial",
+          "warnings": [
+            {
+              "kind": "storage_full",
+              "resource": "applog/job-full/b.log"
+            },
+            {
+              "kind": "not_sent",
+              "resource": "applog/job-full/c.log"
+            }
+          ],
+          "warnings_total": 2
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-full",
+        "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
+        "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
+        "partial": true,
+        "responsible_nodes": [],
+        "responsible_nodes_total": 0,
+        "responsible_nodes_truncated": false,
+        "root_symptom": {
+          "catalog": null,
+          "file_ref": {
+            "file": "a.log",
+            "file_index": 0,
+            "line": 2,
+            "node": null,
+            "node_index": null,
+            "source": "applog"
+          },
+          "node": null,
+          "rule": "python-traceback",
+          "source": "applog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eTraceback\u003c/untrusted-text-00000000\u003e",
+          "time": null
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "a.log",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": null,
+                  "node_index": null,
+                  "source": "applog"
+                },
+                "kind": "resourceless",
+                "node": null,
+                "rule": "python-traceback",
+                "source": "applog",
+                "status": "bad",
+                "time": null
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eTraceback\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail User",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eUser code\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "User"
+          ],
+          "sub_domain": "application",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-full"
+      },
+      "result": {
+        "available": false,
+        "caveats": [
+          "decision_graph_unavailable",
+          "observations_failed",
+          "storage_full"
+        ],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-full",
+        "nodes": [],
+        "nodes_total": 0,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [],
+        "root_symptom_name": "\u003cuntrusted-text-00000000\u003eTraceback\u003c/untrusted-text-00000000\u003e",
+        "sources": [
+          "applog"
+        ],
+        "stage_counts": [],
+        "sub_domain": "application",
+        "terminal_state": "fail",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

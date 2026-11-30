@@ -1,0 +1,182 @@
+{
+  "attribution": {
+    "body": {
+      "verdict": {
+        "root_symptom": {
+          "symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+          "source": {
+            "observation_id": 9107407967603454834,
+            "source": "syslog",
+            "pos": 2,
+            "line": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+            "rule": "xid-nvlink-event",
+            "time": "2026-08-06T03:54:00Z"
+          },
+          "catalog_id": "xid-149"
+        },
+        "attribution_outcome": "Fail InfraHW",
+        "detail": "Known HW Cause - Node",
+        "terminal_states": [
+          "Fail"
+        ],
+        "failure_domains": [
+          "InfraHW"
+        ],
+        "cancellation_actors": [],
+        "uncertainty_type": null,
+        "decision_graph": {
+          "nodes": [
+            {
+              "node_id": "ext_0",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0004",
+              "symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+              "rule_name": "xid-nvlink-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+              "line_num": 2,
+              "timestamp": "2026-08-06T03:54:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_1",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0004",
+              "symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+              "rule_name": "xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+              "line_num": 2,
+              "timestamp": "2026-08-06T03:54:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_2",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+              "rule_name": "xid-nvlink-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+              "line_num": 2,
+              "timestamp": "2026-08-06T03:54:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_3",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+              "rule_name": "xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+              "line_num": 2,
+              "timestamp": "2026-08-06T03:54:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "outcome_workload-0004",
+              "node_type": "OUTCOME",
+              "hostname": null,
+              "symptom": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0",
+              "rule_name": "symptom_to_outcome",
+              "action": "MATCHED",
+              "reason": "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0 → Fail InfraHW",
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            }
+          ],
+          "edges": [
+            {
+              "parent_id": "ext_0",
+              "child_id": "outcome_workload-0004",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_1",
+              "child_id": "outcome_workload-0004",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_2",
+              "child_id": "outcome_workload-0004",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_3",
+              "child_id": "outcome_workload-0004",
+              "edge_type": "MATCHES"
+            }
+          ]
+        }
+      },
+      "symptoms": {
+        "XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0": [
+          {
+            "type": "NodeSource",
+            "node": "node-0004",
+            "status": "interesting",
+            "source": {
+              "observation_id": 9107407967603454834,
+              "source": "syslog",
+              "pos": 2,
+              "line": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+              "rule": "xid-event",
+              "time": "2026-08-06T03:54:00Z"
+            }
+          },
+          {
+            "type": "NodeSource",
+            "node": "node-0004",
+            "status": "bad",
+            "source": {
+              "observation_id": 9107407967603454834,
+              "source": "syslog",
+              "pos": 2,
+              "line": "2026-08-06T03:54:00+00:00 node-0004 kernel: NVRM: Xid (PCI:0000:82:00): 149, (0x00400011 0x00000000 0x00000000 0x00000000)",
+              "rule": "xid-nvlink-event",
+              "time": "2026-08-06T03:54:00Z"
+            }
+          }
+        ]
+      },
+      "observation_context": [
+        6368866493494425351,
+        9107407967603454834
+      ],
+      "collectors": {
+        "nccl_version": "NA",
+        "cuda_version": "NA",
+        "watchdog_error_time": null,
+        "watchdog_timeout_seconds": null,
+        "runtime_args": "{}",
+        "bad_pairs": "",
+        "nvrx_straggler": {},
+        "megatron_straggler": {},
+        "xid_pci_mappings": "{\"XID-149.4-NETIR_LINK_DOWN-ALIGNMENT_LOSS-0\": \"node-0004:0000:82:00\",\"XID-145--0\": \"node-0004:0000:82:00\"}",
+        "recovery_actions": "",
+        "investigatory_actions": ""
+      },
+      "model_type": "AttributionResponseV2"
+    }
+  },
+  "observations": [
+    {
+      "id": 6368866493494425351,
+      "accepted": 4,
+      "status": 201
+    },
+    {
+      "id": 9107407967603454834,
+      "accepted": 4,
+      "status": 201
+    }
+  ],
+  "version": "2.0.0"
+}

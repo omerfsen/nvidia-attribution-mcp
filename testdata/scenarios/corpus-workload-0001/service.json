@@ -1,0 +1,133 @@
+{
+  "attribution": {
+    "body": {
+      "verdict": {
+        "root_symptom": {
+          "symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+          "source": {
+            "observation_id": -7888220355483117507,
+            "source": "syslog",
+            "pos": 2,
+            "line": "2026-08-09T12:05:00+00:00 node-0001 kernel: NVRM: Xid (PCI:0000:81:00): 171,",
+            "rule": "known-xid-event",
+            "time": "2026-08-09T12:05:00Z"
+          },
+          "catalog_id": "xid-171"
+        },
+        "attribution_outcome": "Fail InfraHW",
+        "detail": "Known HW Cause - Node",
+        "terminal_states": [
+          "Fail"
+        ],
+        "failure_domains": [
+          "InfraHW"
+        ],
+        "cancellation_actors": [],
+        "uncertainty_type": null,
+        "decision_graph": {
+          "nodes": [
+            {
+              "node_id": "ext_0",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0001",
+              "symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+              "rule_name": "known-xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-09T12:05:00+00:00 node-0001 kernel: NVRM: Xid (PCI:0000:81:00): 171,",
+              "line_num": 2,
+              "timestamp": "2026-08-09T12:05:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "ext_1",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+              "rule_name": "known-xid-event",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "2026-08-09T12:05:00+00:00 node-0001 kernel: NVRM: Xid (PCI:0000:81:00): 171,",
+              "line_num": 2,
+              "timestamp": "2026-08-09T12:05:00+00:00",
+              "obs_source": "syslog"
+            },
+            {
+              "node_id": "outcome_workload-0001",
+              "node_type": "OUTCOME",
+              "hostname": null,
+              "symptom": "XID-171-UNCORRECTABLE_DRAM_ERROR",
+              "rule_name": "symptom_to_outcome",
+              "action": "MATCHED",
+              "reason": "XID-171-UNCORRECTABLE_DRAM_ERROR → Fail InfraHW",
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            }
+          ],
+          "edges": [
+            {
+              "parent_id": "ext_0",
+              "child_id": "outcome_workload-0001",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_1",
+              "child_id": "outcome_workload-0001",
+              "edge_type": "MATCHES"
+            }
+          ]
+        }
+      },
+      "symptoms": {
+        "XID-171-UNCORRECTABLE_DRAM_ERROR": [
+          {
+            "type": "NodeSource",
+            "node": "node-0001",
+            "status": "bad",
+            "source": {
+              "observation_id": -7888220355483117507,
+              "source": "syslog",
+              "pos": 2,
+              "line": "2026-08-09T12:05:00+00:00 node-0001 kernel: NVRM: Xid (PCI:0000:81:00): 171,",
+              "rule": "known-xid-event",
+              "time": "2026-08-09T12:05:00Z"
+            }
+          }
+        ]
+      },
+      "observation_context": [
+        -7888220355483117507,
+        2077265842676517273
+      ],
+      "collectors": {
+        "nccl_version": "NA",
+        "cuda_version": "NA",
+        "watchdog_error_time": null,
+        "watchdog_timeout_seconds": null,
+        "runtime_args": "{}",
+        "bad_pairs": "",
+        "nvrx_straggler": {},
+        "megatron_straggler": {},
+        "xid_pci_mappings": "{\"XID-171\": \"node-0001:0000:81:00\"}",
+        "recovery_actions": "TBD",
+        "investigatory_actions": "TBD"
+      },
+      "model_type": "AttributionResponseV2"
+    }
+  },
+  "observations": [
+    {
+      "id": 2077265842676517273,
+      "accepted": 4,
+      "status": 201
+    },
+    {
+      "id": -7888220355483117507,
+      "accepted": 3,
+      "status": 201
+    }
+  ],
+  "version": "2.0.0"
+}

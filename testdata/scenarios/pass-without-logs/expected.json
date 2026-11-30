@@ -1,0 +1,145 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-quiet"
+      },
+      "result": {
+        "caveats": [
+          "pass_without_evidence"
+        ],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "scheduler_state_only",
+          "by_source": [
+            {
+              "bytes_sent": 0,
+              "entries_accepted": 0,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 0,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 0,
+              "skipped": [],
+              "source": "applog",
+              "status": "empty"
+            },
+            {
+              "bytes_sent": 0,
+              "entries_accepted": 0,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 0,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 0,
+              "skipped": [],
+              "source": "syslog",
+              "status": "empty"
+            }
+          ],
+          "status": "none",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-quiet",
+        "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
+        "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
+        "partial": false,
+        "responsible_nodes": [],
+        "responsible_nodes_total": 0,
+        "responsible_nodes_truncated": false,
+        "root_symptom": null,
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [],
+        "symptoms_total": 0,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Pass",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003ePass\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [],
+          "sub_domain": "none",
+          "terminal_state": "pass",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "job-quiet"
+      },
+      "result": {
+        "available": true,
+        "caveats": [
+          "pass_without_evidence"
+        ],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-quiet",
+        "nodes": [
+          {
+            "action": "MATCHED",
+            "file_ref": null,
+            "index": 0,
+            "node": null,
+            "node_type": "OUTCOME",
+            "reason": "\u003cuntrusted-text-00000000\u003eCOMPLETED -\u003e Pass\u003c/untrusted-text-00000000\u003e",
+            "rule": "symptom_to_outcome",
+            "symptom": "\u003cuntrusted-text-00000000\u003e\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          }
+        ],
+        "nodes_total": 1,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [
+          0
+        ],
+        "root_symptom_name": null,
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [
+          {
+            "count": 1,
+            "stage": "OUTCOME"
+          }
+        ],
+        "sub_domain": "none",
+        "terminal_state": "pass",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

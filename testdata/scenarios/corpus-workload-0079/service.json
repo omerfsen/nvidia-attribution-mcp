@@ -1,0 +1,208 @@
+{
+  "attribution": {
+    "body": {
+      "verdict": {
+        "root_symptom": {
+          "symptom": "local catastrophic error",
+          "source": {
+            "observation_id": 3655597404584106741,
+            "source": "applog",
+            "pos": 4,
+            "line": "0: NCCL WARN local catastrophic error responsible_node=node-0079",
+            "rule": "local catastrophic error",
+            "time": null
+          },
+          "catalog_id": "local-catastrophic-error"
+        },
+        "attribution_outcome": "Fail InfraHW",
+        "detail": "Not Applicable",
+        "terminal_states": [
+          "Fail"
+        ],
+        "failure_domains": [
+          "InfraHW"
+        ],
+        "cancellation_actors": [],
+        "uncertainty_type": null,
+        "decision_graph": {
+          "nodes": [
+            {
+              "node_id": "ext_0",
+              "node_type": "EXTRACTION",
+              "hostname": "node-0079",
+              "symptom": "local catastrophic error",
+              "rule_name": "local catastrophic error",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "0: NCCL WARN local catastrophic error responsible_node=node-0079",
+              "line_num": 4,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "ext_1",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "job failed",
+              "rule_name": "last report; searching for symptom",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "FAILED",
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": "slurm_info"
+            },
+            {
+              "node_id": "ext_2",
+              "node_type": "EXTRACTION",
+              "hostname": null,
+              "symptom": "local catastrophic error",
+              "rule_name": "local catastrophic error",
+              "action": "CREATED",
+              "reason": null,
+              "datum": "0: NCCL WARN local catastrophic error responsible_node=node-0079",
+              "line_num": 4,
+              "timestamp": null,
+              "obs_source": "applog"
+            },
+            {
+              "node_id": "dec_3",
+              "node_type": "REFINER",
+              "hostname": null,
+              "symptom": "job failed",
+              "rule_name": "JobFailedState",
+              "action": "CREATED",
+              "reason": null,
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            },
+            {
+              "node_id": "dec_4",
+              "node_type": "REFINER",
+              "hostname": null,
+              "symptom": "job failed",
+              "rule_name": "PostProcessSymptoms",
+              "action": "REMOVED",
+              "reason": null,
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            },
+            {
+              "node_id": "outcome_workload-0079",
+              "node_type": "OUTCOME",
+              "hostname": null,
+              "symptom": "local catastrophic error",
+              "rule_name": "symptom_to_outcome",
+              "action": "MATCHED",
+              "reason": "local catastrophic error → Fail InfraHW",
+              "datum": null,
+              "line_num": null,
+              "timestamp": null,
+              "obs_source": null
+            }
+          ],
+          "edges": [
+            {
+              "parent_id": "ext_1",
+              "child_id": "dec_3",
+              "edge_type": "CREATES"
+            },
+            {
+              "parent_id": "ext_1",
+              "child_id": "dec_4",
+              "edge_type": "DEMOTES"
+            },
+            {
+              "parent_id": "ext_0",
+              "child_id": "outcome_workload-0079",
+              "edge_type": "MATCHES"
+            },
+            {
+              "parent_id": "ext_2",
+              "child_id": "outcome_workload-0079",
+              "edge_type": "MATCHES"
+            }
+          ]
+        }
+      },
+      "symptoms": {
+        "job failed": [
+          {
+            "type": "ResourcelessSource",
+            "status": "interesting",
+            "source": {
+              "observation_id": 8137678471378884679,
+              "source": "slurm_info",
+              "pos": null,
+              "line": "FAILED",
+              "rule": "last report; searching for symptom",
+              "time": null
+            }
+          }
+        ],
+        "local catastrophic error": [
+          {
+            "type": "ResourcelessSource",
+            "status": "bad",
+            "source": {
+              "observation_id": 3655597404584106741,
+              "source": "applog",
+              "pos": 4,
+              "line": "0: NCCL WARN local catastrophic error responsible_node=node-0079",
+              "rule": "local catastrophic error",
+              "time": null
+            }
+          },
+          {
+            "type": "NodeSource",
+            "node": "node-0079",
+            "status": "interesting",
+            "source": {
+              "observation_id": 3655597404584106741,
+              "source": "applog",
+              "pos": 4,
+              "line": "0: NCCL WARN local catastrophic error responsible_node=node-0079",
+              "rule": "local catastrophic error",
+              "time": null
+            }
+          }
+        ]
+      },
+      "observation_context": [
+        -4641356557975461994,
+        3655597404584106741
+      ],
+      "collectors": {
+        "nccl_version": "NA",
+        "cuda_version": "NA",
+        "watchdog_error_time": null,
+        "watchdog_timeout_seconds": null,
+        "runtime_args": "{}",
+        "bad_pairs": "",
+        "nvrx_straggler": {},
+        "megatron_straggler": {},
+        "xid_pci_mappings": "{}",
+        "recovery_actions": "",
+        "investigatory_actions": ""
+      },
+      "model_type": "AttributionResponseV2"
+    }
+  },
+  "observations": [
+    {
+      "id": 3655597404584106741,
+      "accepted": 6,
+      "status": 201
+    },
+    {
+      "id": -4641356557975461994,
+      "accepted": 3,
+      "status": 201
+    }
+  ],
+  "version": "2.0.0"
+}

@@ -1,0 +1,91 @@
+{
+  "case": "generated-jobs",
+  "claim": "Generated jobs the corpus lacks (a clean Pass, a Pass on scheduler state only, a cancel, invalid UTF-8 with a 1 MB line, a 9 MiB file), each diagnosed once against the real Service.",
+  "jobs": [
+    {
+      "attribution_outcome": "Fail User",
+      "caveats": [
+        "files_cut",
+        "not_cached"
+      ],
+      "duration_ms": 5453,
+      "evidence_basis": "workload_logs_only",
+      "evidence_status": "partial",
+      "job": "gen-big-0001",
+      "partial": true,
+      "session": "deleted",
+      "state": "FAILED",
+      "sub_domain": "application",
+      "terminal_state": "fail"
+    },
+    {
+      "attribution_outcome": "Cancelled by User",
+      "caveats": [
+        "not_cached"
+      ],
+      "duration_ms": 108,
+      "evidence_basis": "workload_logs_only",
+      "evidence_status": "partial",
+      "job": "gen-cancel-0001",
+      "partial": false,
+      "session": "deleted",
+      "state": "CANCELLED",
+      "sub_domain": "workload_owner",
+      "terminal_state": "cancelled"
+    },
+    {
+      "attribution_outcome": "Fail InfraHW",
+      "caveats": [
+        "not_cached"
+      ],
+      "duration_ms": 205,
+      "evidence_basis": "host_logs",
+      "evidence_status": "complete",
+      "job": "gen-hostile-0001",
+      "partial": false,
+      "session": "deleted",
+      "state": "FAILED",
+      "sub_domain": "hardware",
+      "terminal_state": "fail"
+    },
+    {
+      "attribution_outcome": "Pass",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached",
+        "pass_without_evidence"
+      ],
+      "duration_ms": 90,
+      "evidence_basis": "scheduler_state_only",
+      "evidence_status": "none",
+      "job": "gen-nologs-0001",
+      "partial": false,
+      "session": "deleted",
+      "state": "COMPLETED",
+      "sub_domain": "none",
+      "terminal_state": "pass"
+    },
+    {
+      "attribution_outcome": "Pass",
+      "caveats": [
+        "catalog_entry_missing",
+        "not_cached"
+      ],
+      "duration_ms": 107,
+      "evidence_basis": "workload_logs_only",
+      "evidence_status": "complete",
+      "job": "gen-pass-0001",
+      "partial": false,
+      "session": "deleted",
+      "state": "COMPLETED",
+      "sub_domain": "none",
+      "terminal_state": "pass"
+    }
+  ],
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-29T06:29:29Z",
+  "service": {
+    "creates": 5,
+    "deletes": 5
+  }
+}

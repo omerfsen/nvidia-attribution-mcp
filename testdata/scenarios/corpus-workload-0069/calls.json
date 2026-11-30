@@ -1,0 +1,14 @@
+[
+  {
+    "arguments": {
+      "job": "workload-0069"
+    },
+    "tool": "attribution_diagnose_job"
+  },
+  {
+    "arguments": {
+      "job": "workload-0069"
+    },
+    "tool": "attribution_get_symptom_chain"
+  }
+]

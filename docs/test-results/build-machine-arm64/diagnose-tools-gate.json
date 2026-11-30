@@ -1,0 +1,22 @@
+{
+  "case": "diagnose-tools-gate",
+  "claim": "The diagnose tools are registered only when a Service is configured.",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-29T06:29:20Z",
+  "with_service": [
+    "attribution_describe_job",
+    "attribution_diagnose_job",
+    "attribution_explain_failure",
+    "attribution_get_symptom_chain",
+    "attribution_list_failures",
+    "attribution_list_jobs",
+    "attribution_service_status"
+  ],
+  "without_service": [
+    "attribution_describe_job",
+    "attribution_explain_failure",
+    "attribution_list_failures",
+    "attribution_list_jobs",
+    "attribution_service_status"
+  ]
+}

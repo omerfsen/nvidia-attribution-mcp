@@ -1,0 +1,17 @@
+{
+  "observations": [{"accepted": 2, "id": -35375116567369637}, {"status": 409, "id": -35375116567369637}],
+  "attribution": {"body": {
+    "model_type": "AttributionResponseV2",
+    "verdict": {"root_symptom": {"symptom": "Call to ibv_modify_qp failed: eno 110 timeout", "catalog_id": null,
+        "source": {"observation_id": -35375116567369637, "source": "applog", "pos": 1, "rule": "ibv-modify-qp", "time": null,
+          "line": "NCCL WARN Call to ibv_modify_qp failed with 110 Connection timed out"}},
+      "attribution_outcome": "Fail InfraHW", "detail": "Network", "terminal_states": ["Fail"],
+      "failure_domains": ["InfraHW"], "cancellation_actors": [], "uncertainty_type": null,
+      "decision_graph": {"nodes": [], "edges": []}},
+    "symptoms": {"Call to ibv_modify_qp failed: eno 110 timeout": [{"type": "NodeSource", "node": "node-a", "status": "bad",
+      "source": {"observation_id": -35375116567369637, "source": "applog", "pos": 1, "rule": "ibv-modify-qp", "time": null,
+        "line": "NCCL WARN Call to ibv_modify_qp failed with 110 Connection timed out"}}]},
+    "observation_context": [-35375116567369637],
+    "collectors": {"bad_pairs": "{'src_node': 'node-a', 'dst_node': 'node-a'}"}
+  }}
+}

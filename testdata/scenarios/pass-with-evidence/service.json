@@ -1,0 +1,10 @@
+{
+  "observations": [{"accepted": 4}, {"accepted": 1}],
+  "attribution": {"body": {
+    "model_type": "AttributionResponseV2",
+    "verdict": {"root_symptom": null, "attribution_outcome": "Pass", "detail": "Pass", "terminal_states": ["Pass"],
+      "failure_domains": [], "cancellation_actors": [], "uncertainty_type": null,
+      "decision_graph": {"nodes": [], "edges": []}},
+    "symptoms": {}, "observation_context": [1001, 1002], "collectors": {"bad_pairs": ""}
+  }}
+}

@@ -1,0 +1,16 @@
+{
+  "observations": [{"accepted": 3}, {"status": 500}, {"accepted": 1, "dropped": {"outside_window": 1, "Weird Reason!": 2}}],
+  "attribution": {"body": {
+    "model_type": "AttributionResponseV2",
+    "verdict": {"root_symptom": {"symptom": "CUDA illegal memory access", "catalog_id": null,
+        "source": {"observation_id": 1001, "source": "applog", "pos": 2, "rule": "cuda-illegal-address", "time": null,
+          "line": "CUDA error: an illegal memory access was encountered"}},
+      "attribution_outcome": "Fail User", "detail": "User code", "terminal_states": ["Fail"],
+      "failure_domains": ["User"], "cancellation_actors": [], "uncertainty_type": null,
+      "decision_graph": {"nodes": [], "edges": []}},
+    "symptoms": {"CUDA illegal memory access": [{"type": "ResourcelessSource", "status": "bad",
+      "source": {"observation_id": 1001, "source": "applog", "pos": 2, "rule": "cuda-illegal-address", "time": null,
+        "line": "CUDA error: an illegal memory access was encountered"}}]},
+    "observation_context": [1001, 1003], "collectors": {}
+  }}
+}

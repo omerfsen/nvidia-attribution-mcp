@@ -1,0 +1,54 @@
+[
+  {
+    "tool": "attribution_service_status",
+    "arguments": {}
+  },
+  {
+    "tool": "attribution_list_jobs",
+    "arguments": {
+      "state": "COMPLETED"
+    }
+  },
+  {
+    "tool": "attribution_list_jobs",
+    "arguments": {}
+  },
+  {
+    "tool": "attribution_describe_job",
+    "arguments": {
+      "job": "job-empty"
+    }
+  },
+  {
+    "tool": "attribution_list_failures",
+    "arguments": {
+      "page": 16
+    }
+  },
+  {
+    "tool": "attribution_explain_failure",
+    "arguments": {
+      "failure_id": "xid-79"
+    }
+  },
+  {
+    "tool": "attribution_diagnose_job",
+    "arguments": {
+      "job": "job-empty"
+    }
+  },
+  {
+    "tool": "attribution_get_symptom_chain",
+    "arguments": {
+      "job": "job-empty"
+    }
+  },
+  {
+    "tool": "attribution_get_symptom_chain",
+    "arguments": {
+      "job": "job-empty",
+      "stage": "FILTER",
+      "page": 20
+    }
+  }
+]

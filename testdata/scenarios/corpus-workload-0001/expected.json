@@ -1,0 +1,253 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "workload-0001"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "host_logs",
+          "by_source": [
+            {
+              "bytes_sent": 453,
+              "entries_accepted": 4,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 716,
+              "entries_accepted": 3,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "complete",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "workload-0001",
+        "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
+        "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
+        "partial": false,
+        "responsible_nodes": [
+          "node-0001"
+        ],
+        "responsible_nodes_total": 1,
+        "responsible_nodes_truncated": false,
+        "root_symptom": {
+          "catalog": {
+            "category": "gpu",
+            "id": "xid-171",
+            "likely_owner": "infrastructure",
+            "operational_state": "drain",
+            "remediation_actions": [
+              "restart_os",
+              "service_required"
+            ],
+            "severity": "critical",
+            "title": "XID 171",
+            "verification": "verified"
+          },
+          "file_ref": {
+            "file": "syslog.log",
+            "file_index": 0,
+            "line": 2,
+            "node": "node-0001",
+            "node_index": 0,
+            "source": "syslog"
+          },
+          "node": "node-0001",
+          "rule": "known-xid-event",
+          "source": "syslog",
+          "symptom": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-00000000\u003e",
+          "time": "2026-08-09T12:05:00Z"
+        },
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [
+          {
+            "bad_sites": 1,
+            "demoted_sites": 0,
+            "root": true,
+            "sites": [
+              {
+                "file_ref": {
+                  "file": "syslog.log",
+                  "file_index": 0,
+                  "line": 2,
+                  "node": "node-0001",
+                  "node_index": 0,
+                  "source": "syslog"
+                },
+                "kind": "node",
+                "node": "node-0001",
+                "rule": "known-xid-event",
+                "source": "syslog",
+                "status": "bad",
+                "time": "2026-08-09T12:05:00Z"
+              }
+            ],
+            "sites_total": 1,
+            "sites_truncated": false,
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-00000000\u003e"
+          }
+        ],
+        "symptoms_total": 1,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Fail InfraHW",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003eKnown HW Cause - Node\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [
+            "InfraHW"
+          ],
+          "sub_domain": "hardware",
+          "terminal_state": "fail",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    },
+    {
+      "arguments": {
+        "job": "workload-0001"
+      },
+      "result": {
+        "available": true,
+        "caveats": [],
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "edges": [
+          {
+            "child": 2,
+            "parent": 0,
+            "type": "MATCHES"
+          },
+          {
+            "child": 2,
+            "parent": 1,
+            "type": "MATCHES"
+          }
+        ],
+        "fence_marker": "untrusted-text-00000000",
+        "job": "workload-0001",
+        "nodes": [
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "syslog.log",
+              "file_index": 0,
+              "line": 2,
+              "node": "node-0001",
+              "node_index": 0,
+              "source": "syslog"
+            },
+            "index": 0,
+            "node": "node-0001",
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "known-xid-event",
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-00000000\u003e",
+            "time": "2026-08-09T12:05:00Z"
+          },
+          {
+            "action": "CREATED",
+            "file_ref": {
+              "file": "syslog.log",
+              "file_index": 0,
+              "line": 2,
+              "node": "node-0001",
+              "node_index": 0,
+              "source": "syslog"
+            },
+            "index": 1,
+            "node": null,
+            "node_type": "EXTRACTION",
+            "reason": null,
+            "rule": "known-xid-event",
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-00000000\u003e",
+            "time": "2026-08-09T12:05:00Z"
+          },
+          {
+            "action": "MATCHED",
+            "file_ref": null,
+            "index": 2,
+            "node": null,
+            "node_type": "OUTCOME",
+            "reason": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR → Fail InfraHW\u003c/untrusted-text-00000000\u003e",
+            "rule": "symptom_to_outcome",
+            "symptom": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-00000000\u003e",
+            "time": null
+          }
+        ],
+        "nodes_total": 3,
+        "page": 1,
+        "pages": 1,
+        "path_to_outcome": [
+          0,
+          2
+        ],
+        "root_symptom_name": "\u003cuntrusted-text-00000000\u003eXID-171-UNCORRECTABLE_DRAM_ERROR\u003c/untrusted-text-00000000\u003e",
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "stage_counts": [
+          {
+            "count": 2,
+            "stage": "EXTRACTION"
+          },
+          {
+            "count": 1,
+            "stage": "OUTCOME"
+          }
+        ],
+        "sub_domain": "hardware",
+        "terminal_state": "fail",
+        "text_truncated": false,
+        "truncated": false
+      },
+      "tool": "attribution_get_symptom_chain",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

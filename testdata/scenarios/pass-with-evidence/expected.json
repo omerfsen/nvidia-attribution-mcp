@@ -1,0 +1,94 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "job-ok"
+      },
+      "result": {
+        "caveats": [],
+        "chain_available": true,
+        "diagnosed_at": "2000-01-01T00:00:00Z",
+        "evidence": {
+          "basis": "workload_logs_only",
+          "by_source": [
+            {
+              "bytes_sent": 189,
+              "entries_accepted": 4,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "applog",
+              "status": "ok"
+            },
+            {
+              "bytes_sent": 287,
+              "entries_accepted": 1,
+              "entries_dropped": [],
+              "files_cut": 0,
+              "files_sent": 1,
+              "observations_duplicate": 0,
+              "observations_failed": 0,
+              "observations_sent": 1,
+              "skipped": [],
+              "source": "syslog",
+              "status": "ok"
+            }
+          ],
+          "status": "complete",
+          "warnings": [],
+          "warnings_total": 0
+        },
+        "fence_marker": "untrusted-text-00000000",
+        "job": "job-ok",
+        "log_text_node_hints": [],
+        "log_text_node_hints_total": 0,
+        "log_text_node_hints_truncated": false,
+        "node_pairs": [],
+        "node_pairs_total": 0,
+        "node_pairs_truncated": false,
+        "partial": false,
+        "responsible_nodes": [],
+        "responsible_nodes_total": 0,
+        "responsible_nodes_truncated": false,
+        "root_symptom": null,
+        "session": {
+          "age_seconds": 0,
+          "cached": false,
+          "deleted": "deleted",
+          "opened": true
+        },
+        "sources": [
+          "applog",
+          "syslog"
+        ],
+        "symptoms": [],
+        "symptoms_total": 0,
+        "symptoms_truncated": false,
+        "text_truncated": false,
+        "verdict": {
+          "attribution_outcome": "Pass",
+          "cancellation_actors": [],
+          "detail": "\u003cuntrusted-text-00000000\u003ePass\u003c/untrusted-text-00000000\u003e",
+          "failure_domains": [],
+          "sub_domain": "none",
+          "terminal_state": "pass",
+          "uncertainty_type": null
+        }
+      },
+      "tool": "attribution_diagnose_job",
+      "is_error": false
+    }
+  ],
+  "service_calls": [
+    "GET /openapi.json",
+    "POST /v2/attributor",
+    "POST /v2/attributor/{id}/observation",
+    "POST /v2/attributor/{id}/observation",
+    "GET /v2/attributor/{id}/attribution",
+    "DELETE /v2/attributor/{id}"
+  ]
+}

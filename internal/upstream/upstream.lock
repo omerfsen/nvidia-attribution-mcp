@@ -1,0 +1,22 @@
+# The upstream files this server follows, at the pin, by git blob hash.
+# lab/goldens/gen.py refuses to write goldens unless the verified tree in lab/service/.work/src has
+# exactly these blobs. On a pin bump, the blobs that moved are the code to re-read.
+# Format: <git blob sha1>  <path in the upstream repository>
+commit 6bbb99c05e318435f7b86d0233b1deb73ea0f621
+tags service-app-v2.0.0 blueprint-v0.1.0 attribution-lib-v0.5.0
+91721b0f2e5a7c8bc78cec0ab9416d9bf9ff2de5  blueprint/src/attribution_blueprint/connectors/logs/__init__.py
+67dcef0ddb3decc1b95fd6e8d5738aeb3a30609f  blueprint/src/attribution_blueprint/connectors/logs/syslog.py
+2a713046a06d682a879f208cbbe50ede08abf158  blueprint/src/attribution_blueprint/connectors/logs/local_file/__init__.py
+ed7ab4987387d5577161b52d3d4f7e3a42763db4  blueprint/src/attribution_blueprint/orchestrator.py
+4de92b87b8b40b14145967fae73f01b8a7b1e3f4  blueprint/src/attribution_blueprint/connectors/execution_contexts/static/__init__.py
+d334360b45ace1aa52c5f570fef96c84687bf066  blueprint/src/attribution_blueprint/mca.py
+881a2f8e87da6d82c39d91b51e280cf578de961f  blueprint/src/attribution_blueprint/types.py
+79d0c0f2ef122a96845b1b4b7e57ab27d3a0adf4  blueprint/tests/connectors/logs/test_syslog_entries.py
+5d4efe22a19f41d7ea20b795dde05227b1248f35  blueprint/tests/connectors/logs/local_file/test_connector.py
+e66c3439aad8e504bcd5ef225c3a6a1a5f352a3b  service/service-app/openapi.json
+f2fe2a4e517e0ad8ca77040e2888e8c335f4da13  blueprint/uv.lock
+1a9a94b2c21206af55b2767695daeb0e783416ae  blueprint/src/attribution_blueprint/taxonomy.py
+620ef71eb2de6aeef7b602e81bf0b12dedf6eb70  blueprint/src/attribution_blueprint/data/failures.yml
+0779d7c20e887c5f7b4a10c0f1aeb505083392b9  blueprint/src/attribution_blueprint/webui/diagnose.py
+dd1eb692598770d577efd348445f8cebb8595442  blueprint/src/attribution_blueprint/connectors/outputs/sqlite/__init__.py
+1c7e22947e388e41c48828810d57a188250d119e  blueprint/src/attribution_blueprint/result.py

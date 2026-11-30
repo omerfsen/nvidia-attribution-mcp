@@ -1,0 +1,76 @@
+{
+  "calls": [
+    {
+      "arguments": {
+        "job": "workload-0001"
+      },
+      "duration_ms": 1,
+      "is_error": true,
+      "message": "not_running: nothing listens on the configured Service address; start the Attribution Service, or check ATTRIBUTION_MCP_SERVICE_URL",
+      "tool": "attribution_diagnose_job"
+    },
+    {
+      "arguments": {},
+      "duration_ms": 1,
+      "is_error": false,
+      "result": {
+        "cache": {
+          "budget_bytes": 67108864,
+          "bytes": 0,
+          "entries": 0,
+          "ttl_seconds": 1800
+        },
+        "diagnose": {
+          "available": true,
+          "available_in_seconds": 0,
+          "interval_seconds": 10,
+          "running": false
+        },
+        "limits": {
+          "call_burst": 20,
+          "call_timeout_seconds": 300,
+          "calls_per_second": 10,
+          "max_file_bytes": 8388608,
+          "max_job_bytes": 67108864,
+          "max_result_bytes": 65536,
+          "request_timeout_seconds": 60
+        },
+        "log_root": {
+          "reload_failed": false,
+          "skipped_rows": [],
+          "valid_jobs": 118,
+          "writable_warning": true
+        },
+        "server": {
+          "name": "nvidia-attribution",
+          "service_api": "2.0.0",
+          "upstream_commit": "6bbb99c05e318435f7b86d0233b1deb73ea0f621",
+          "upstream_tags": [
+            "service-app-v2.0.0",
+            "blueprint-v0.1.0",
+            "attribution-lib-v0.5.0"
+          ],
+          "version": "b2563a4"
+        },
+        "service": {
+          "address": "127.0.0.1:41767",
+          "compatible": false,
+          "configured": true,
+          "error_kind": "not_running",
+          "healthy": false,
+          "next_step": "nothing listens on the configured Service address; start the Attribution Service, or check ATTRIBUTION_MCP_SERVICE_URL",
+          "owner_check": "off",
+          "reachable": false,
+          "transport": "tcp",
+          "version": "",
+          "version_skew": false
+        }
+      },
+      "tool": "attribution_service_status"
+    }
+  ],
+  "case": "service-stopped",
+  "claim": "No Service on the configured port.",
+  "machine": "build-machine-arm64",
+  "recorded": "2026-11-29T06:29:19Z"
+}

@@ -1,0 +1,2 @@
+step 1 loss 2.31
+RuntimeError: CUDA error: unspecified launch failure
