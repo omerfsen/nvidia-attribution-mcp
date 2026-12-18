@@ -14,7 +14,7 @@ PYTHON := lab/.venv/bin/python
 IMAGE ?= nvidia-attribution-mcp:local
 # The race detector needs a 48-bit address space on arm64; the build machine's kernel has 47 bits,
 # so test-race-amd64 runs it in an emulated amd64 container.
-RACE_IMAGE := golang:1.27.4-bookworm@sha256:ce59b41415e2524ae99926fe1f37ce48ba8c194dcbd2a56a65436cdcefa2bd34
+RACE_IMAGE := golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
 
 .PHONY: help build vet lint test docs scenarios lab-core lab-record goldens-setup goldens lab-fetch lab-build lab-up lab-down lab-smoke lab-corpus \
 	lab-corpus-verify e2e evals wire image e2e-image test-race-amd64 scan
