@@ -92,7 +92,7 @@ Credentials: none. This server holds no credential and sends no Authorization or
 
 ## Install
 
-There is no release yet. Until there is, build it with Go 1.27.4 or later:
+There is no release yet. Until there is, build it with Go 1.27.5 or later:
 
 ```shell
 go install github.com/omerfsen/nvidia-attribution-mcp/cmd/nvidia-attribution-mcp@latest
